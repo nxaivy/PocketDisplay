@@ -14,6 +14,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Validate Linux desktop Python syntax
+        run: python3 -m py_compile linux/pocketdisplay.py
+
       - name: Show Xcode version
         run: xcodebuild -version
 
