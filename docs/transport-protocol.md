@@ -38,13 +38,14 @@ The desktop validates message types and bounds text and pointer values. Network 
 
 ## Display frames
 
-The desktop sends a JSON line containing:
+Display frames are sent as binary packets, not JSON/Base64. Each packet contains:
 
-```json
-{ "type": "frame", "jpeg": "<base64-encoded JPEG data>" }
-```
+1. A 4-byte unsigned big-endian JPEG payload length.
+2. Exactly that many JPEG bytes.
 
-This is an interoperability baseline, not a high-efficiency video transport. Base64 JPEG frames add substantial bandwidth and CPU overhead. A later protocol revision should replace this with length-prefixed binary frame packets and negotiated hardware video codecs.
+The receiver must accept partial TCP reads and may receive multiple packets in one read. When behind, the receiver should discard older complete frames and present the newest complete frame. The sender bounds its socket queue and drops frames rather than allowing seconds of stale display data to accumulate.
+
+Resolution `Auto` means the full X11 desktop at native dimensions. The sender supports requested frame rates up to 60 FPS; actual throughput depends on capture, JPEG encoding, network or USB bandwidth, and the receiving device.
 
 ## Security status
 
