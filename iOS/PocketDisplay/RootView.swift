@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var selectedTab = 0
     @State private var manualConnectionPresented = false
     @State private var activeComputer: Computer?
+    @State private var usbScreenPresented = false
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -21,6 +22,9 @@ struct RootView: View {
         .preferredColorScheme(store.preferredColorScheme)
         .onAppear { discovery.start() }
         .onDisappear { discovery.stop() }
+        .sheet(isPresented: $usbScreenPresented) {
+            USBDisplayView(preferences: store.preferences)
+        }
         .sheet(isPresented: $manualConnectionPresented) {
             ManualConnectionView { computer in
                 store.save(computer)
@@ -39,6 +43,17 @@ struct RootView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
                     VStack(alignment: .leading, spacing: 16) {
+                        Button {
+                            usbScreenPresented = true
+                        } label: {
+                            Label("Connect by USB", systemImage: "cable.connector")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16)
+                                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        .buttonStyle(.plain)
+
                         Text("Available")
                             .font(.title2.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -316,6 +331,62 @@ struct ManualConnectionView: View {
                     .disabled(!valid)
                 }
             }
+        }
+    }
+}
+
+
+private struct USBDisplayView: View {
+    let preferences: DisplayPreferences
+    @StateObject private var usb = USBDisplayListener()
+    @State private var showingKeyboard = false
+
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 16) {
+                if let data = usb.latestFrame, let image = UIImage(data: data) {
+                    GeometryReader { proxy in
+                        Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    guard preferences.mouseEnabled else { return }
+                                    usb.sendPointer(x: min(max(value.location.x / max(proxy.size.width, 1), 0), 1),
+                                                    y: min(max(value.location.y / max(proxy.size.height, 1), 0), 1))
+                                }
+                                .onEnded { value in
+                                    guard preferences.mouseEnabled else { return }
+                                    usb.sendPointer(x: min(max(value.location.x / max(proxy.size.width, 1), 0), 1),
+                                                    y: min(max(value.location.y / max(proxy.size.height, 1), 0), 1), button: "left")
+                                })
+                    }
+                } else {
+                    Spacer()
+                    Image(systemName: "cable.connector").font(.system(size: 48)).foregroundStyle(.secondary)
+                    Text(usb.isConnected ? "Connected over USB" : "Waiting for Linux")
+                        .font(.title3.weight(.semibold))
+                    Text("Keep this screen open, connect the iPhone to Linux with a data-capable USB cable, then choose “Connect iPhone by USB” in the Linux app. No hotspot or mobile data is needed.")
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 24)
+                    Spacer()
+                }
+                HStack {
+                    Text(usb.isConnected ? "USB connected" : usb.isListening ? "USB ready · port 47833" : "Starting USB…")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    if preferences.keyboardEnabled {
+                        Button { showingKeyboard = true } label: { Label("Keyboard", systemImage: "keyboard") }
+                    }
+                }.padding(.horizontal)
+            }
+            .navigationTitle("USB connection")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { usb.stop() } } }
+        }
+        .onAppear { usb.start(preferences: preferences) }
+        .onDisappear { usb.stop() }
+        .sheet(isPresented: $showingKeyboard) {
+            KeyboardInputView { usb.sendText($0) }.presentationDetents([.medium, .large])
         }
     }
 }

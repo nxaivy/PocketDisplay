@@ -134,3 +134,110 @@ final class ComputerConnection: ObservableObject {
         status = .disconnected
     }
 }
+
+
+/// Accepts a Linux-initiated usbmuxd/iproxy connection. No hotspot or IP networking is used.
+final class USBDisplayListener: ObservableObject {
+    @Published private(set) var isListening = false
+    @Published private(set) var isConnected = false
+    @Published var latestFrame: Data?
+    private let queue = DispatchQueue(label: "PocketDisplay.usb-listener")
+    private var listener: NWListener?
+    private var connection: NWConnection?
+    private var receiveBuffer = Data()
+    private var preferences = DisplayPreferences()
+
+    func start(preferences: DisplayPreferences) {
+        self.preferences = preferences
+        guard listener == nil else { return }
+        do {
+            let listener = try NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: 47833)!)
+            self.listener = listener
+            listener.newConnectionHandler = { [weak self] connection in
+                self?.accept(connection)
+            }
+            listener.stateUpdateHandler = { [weak self] state in
+                DispatchQueue.main.async {
+                    self?.isListening = (state == .ready)
+                }
+            }
+            listener.start(queue: queue)
+        } catch {
+            DispatchQueue.main.async { self.isListening = false }
+        }
+    }
+
+    private func accept(_ connection: NWConnection) {
+        self.connection?.cancel()
+        self.connection = connection
+        receiveBuffer.removeAll(keepingCapacity: true)
+        connection.stateUpdateHandler = { [weak self] state in
+            DispatchQueue.main.async {
+                self?.isConnected = (state == .ready)
+            }
+            if state == .ready { self?.sendHello() }
+            if case .failed = state { self?.connection = nil }
+        }
+        connection.start(queue: queue)
+        receive()
+    }
+
+    private func sendHello() {
+        let message = WireMessage(type: "hello", resolution: preferences.resolution,
+            maximumFrameRate: preferences.maximumFrameRate, quality: preferences.quality,
+            audioEnabled: preferences.audioEnabled, keyboardEnabled: preferences.keyboardEnabled,
+            mouseEnabled: preferences.mouseEnabled)
+        guard let data = try? JSONEncoder().encode(message) else { return }
+        var packet = data
+        packet.append(0x0A)
+        connection?.send(content: packet, completion: .contentProcessed { _ in })
+    }
+
+    private func receive() {
+        connection?.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
+            guard let self else { return }
+            if let data { self.receiveBuffer.append(data) }
+            self.consumeFrames()
+            if error != nil || complete {
+                DispatchQueue.main.async { self.isConnected = false }
+                return
+            }
+            self.receive()
+        }
+    }
+
+    private func consumeFrames() {
+        while let newline = receiveBuffer.firstIndex(of: 0x0A) {
+            let packet = receiveBuffer.prefix(upTo: newline)
+            receiveBuffer.removeSubrange(...newline)
+            guard let object = try? JSONSerialization.jsonObject(with: Data(packet)) as? [String: Any],
+                  object["type"] as? String == "frame",
+                  let encoded = object["jpeg"] as? String,
+                  let frame = Data(base64Encoded: encoded) else { continue }
+            DispatchQueue.main.async { self.latestFrame = frame }
+        }
+    }
+
+    func send(_ message: WireMessage) {
+        guard let data = try? JSONEncoder().encode(message) else { return }
+        var packet = data
+        packet.append(0x0A)
+        connection?.send(content: packet, completion: .contentProcessed { _ in })
+    }
+
+    func sendText(_ text: String) { send(WireMessage(type: "text", text: text)) }
+    func sendPointer(x: Double, y: Double, button: String? = nil) {
+        send(WireMessage(type: "pointer", x: x, y: y, button: button))
+    }
+
+    func stop() {
+        connection?.cancel()
+        listener?.cancel()
+        connection = nil
+        listener = nil
+        receiveBuffer.removeAll()
+        latestFrame = nil
+        isListening = false
+        isConnected = false
+    }
+}
