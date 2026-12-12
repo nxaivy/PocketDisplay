@@ -6,8 +6,6 @@ struct DisplaySessionView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var session = ComputerConnection()
-    @State private var password = ""
-    @State private var showingPassword = false
     @State private var showingKeyboard = false
     @State private var errorMessage: String?
 
@@ -31,12 +29,36 @@ struct DisplaySessionView: View {
                     .font(.subheadline.weight(.semibold))
                 }
                 .padding()
+
                 if let data = session.latestFrame, let image = UIImage(data: data) {
                     GeometryReader { proxy in
                         Image(uiImage: image)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                             .frame(width: proxy.size.width, height: proxy.size.height)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { value in
+                                        guard store.preferences.mouseEnabled else { return }
+                                        let width = max(proxy.size.width, 1)
+                                        let height = max(proxy.size.height, 1)
+                                        session.sendPointer(
+                                            x: min(max(value.location.x / width, 0), 1),
+                                            y: min(max(value.location.y / height, 0), 1)
+                                        )
+                                    }
+                                    .onEnded { value in
+                                        guard store.preferences.mouseEnabled else { return }
+                                        let width = max(proxy.size.width, 1)
+                                        let height = max(proxy.size.height, 1)
+                                        session.sendPointer(
+                                            x: min(max(value.location.x / width, 0), 1),
+                                            y: min(max(value.location.y / height, 0), 1),
+                                            button: "left"
+                                        )
+                                    }
+                            )
                     }
                 } else {
                     VStack(spacing: 12) {
@@ -52,15 +74,8 @@ struct DisplaySessionView: View {
                             .padding(.horizontal, 32)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            let width = max(UIScreen.main.bounds.width, 1)
-                            let height = max(UIScreen.main.bounds.height, 1)
-                            session.sendPointer(x: min(max(value.location.x / width, 0), 1),
-                                                y: min(max(value.location.y / height, 0), 1))
-                        })
                 }
+
                 HStack(spacing: 18) {
                     if store.preferences.keyboardEnabled {
                         Button {
