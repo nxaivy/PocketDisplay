@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import os
 import queue
@@ -116,14 +115,16 @@ class PocketDisplayServer:
                 reader, writer = await asyncio.open_connection("127.0.0.1", USB_PORT)
                 self.events.put(("connected", "iPhone over USB"))
                 try:
-                    await self._send_session(reader, writer, "iPhone over USB")
+                    connected = await self._send_session(reader, writer, "iPhone over USB")
                 finally:
                     writer.close()
                     await writer.wait_closed()
-                self.events.put(("disconnected", "iPhone over USB"))
-                return
-            except (ConnectionError, OSError):
-                await asyncio.sleep(0.5)
+                if connected:
+                    self.events.put(("disconnected", "iPhone over USB"))
+                    return
+            except (ConnectionError, OSError, asyncio.TimeoutError):
+                pass
+            await asyncio.sleep(0.5)
         self.events.put(("error", "No iPhone app listener found. Open PocketDisplay's USB screen, then try again."))
 
     async def _serve(self):
@@ -166,28 +167,29 @@ class PocketDisplayServer:
             self.events.put(("disconnected", address))
 
     async def _send_session(self, reader, writer, address):
-        hello = await asyncio.wait_for(reader.readline(), timeout=15)
         try:
+            hello = await asyncio.wait_for(reader.readline(), timeout=4)
             prefs = json.loads(hello.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            return
+        except (ValueError, UnicodeDecodeError, asyncio.TimeoutError):
+            return False
         if prefs.get("type") != "hello":
-            return
+            return False
 
         display = os.environ.get("DISPLAY")
         if not display:
             await self._send_json(writer, {"type": "error", "message": "No X11 display found."})
-            return
+            return False
 
         size = self._screen_size()
-        fps = max(1, min(int(prefs.get("maximumFrameRate", 30)), 60))
+        fps = max(1, min(int(prefs.get("maximumFrameRate", 30)), 30))
         resolution = prefs.get("resolution", "Auto")
         target = self._target_size(resolution, size)
+        quality = {"Low": 12, "Balanced": 8, "High": 5}.get(prefs.get("quality", "Balanced"), 8)
         command = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
             "-f", "x11grab", "-framerate", str(fps), "-video_size", f"{size[0]}x{size[1]}",
-            "-i", display, "-vf", f"scale={target[0]}:{target[1]}:force_original_aspect_ratio=decrease",
-            "-q:v", "7", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
+            "-i", display, "-vf", f"fps={fps},scale={target[0]}:{target[1]}:force_original_aspect_ratio=decrease",
+            "-q:v", str(quality), "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
         ]
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
@@ -230,6 +232,7 @@ class PocketDisplayServer:
                 await asyncio.wait_for(process.wait(), timeout=2)
             except asyncio.TimeoutError:
                 process.kill()
+        return True
 
     async def _stream_frames(self, process, writer):
         buffer = bytearray()
@@ -251,10 +254,8 @@ class PocketDisplayServer:
                     break
                 jpeg = bytes(buffer[start:end + 2])
                 del buffer[:end + 2]
-                encoded = base64.b64encode(jpeg).decode("ascii")
-                packet = json.dumps({"type": "frame", "jpeg": encoded}, separators=(",", ":")).encode() + b"\n"
                 try:
-                    writer.write(packet)
+                    writer.write(len(jpeg).to_bytes(4, "big") + jpeg)
                     await writer.drain()
                 except (ConnectionError, asyncio.CancelledError):
                     return
@@ -281,7 +282,9 @@ class PocketDisplayServer:
             "1920 × 1080": (1920, 1080), "2560 × 1440": (2560, 1440)
         }
         if resolution == "Auto" or resolution not in mapping:
-            return source
+            width, height = source
+            scale = min(1.0, 1280 / max(width, 1), 720 / max(height, 1))
+            return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
         return mapping[resolution]
 
     def approve(self, key, allowed):
