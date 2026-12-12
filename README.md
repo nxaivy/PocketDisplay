@@ -8,7 +8,8 @@ The project contains a SwiftUI iPhone app and a Python desktop companion. The de
 
 - Local-network discovery using Bonjour / Avahi (`_pocketdisplay._tcp`, TCP port `47832`).
 - Explicit approval prompt on the Linux computer before a phone session starts.
-- Live JPEG screen streaming from an X11 desktop to the iPhone.
+- Live JPEG screen streaming from an X11 desktop to the iPhone, with a centered 16:9 capture.
+- Optional experimental 1280 × 720 secondary X11 monitor, extending the desktop framebuffer to the right of the existing screen.
 - iPhone keyboard text and pointer movement/click input.
 - Manual IP connection from the iPhone.
 - Direct USB display transport through Apple usbmuxd (no hotspot, Wi-Fi, or mobile data): the iPhone app listens on TCP port `47833`; Linux uses `iproxy` to forward the cable connection.
@@ -28,7 +29,7 @@ The installer currently targets X11 sessions. Wayland capture is not implemented
 
 ## Linux desktop
 
-The first desktop implementation targets **X11 sessions** on Ubuntu, Debian, Fedora, and compatible distributions. Wayland portal capture is not implemented yet.
+The first desktop implementation targets **X11 sessions** on Ubuntu, Debian, Fedora, and compatible distributions. Wayland portal capture is not implemented yet. Choose **Mirror** to stream the centered 16:9 crop of the current desktop, or **Secondary display** to create a virtual 1280 × 720 X11 monitor to the right of the existing desktop.
 
 ### Requirements
 
@@ -80,8 +81,8 @@ The iOS app includes automatic discovery, saved computers, manual IP entry, disp
 This is an early functional MVP, not a production remote-display system:
 
 - Linux screen capture currently supports X11 only; Wayland capture is not implemented.
-- Video uses base64-encoded JPEG frames over newline-delimited JSON. This is bandwidth- and CPU-heavy.
-- Resolution and quality settings are only partially applied; adaptive bitrate and hardware video encoding are not implemented.
+- Video frames use binary length-prefixed JPEG packets, with stale frames dropped under backpressure to reduce latency. Adaptive bitrate and hardware video encoding are not implemented.
+- Secondary display mode depends on X11 RandR monitor support and may not be recognized by every window manager. It is experimental; stop PocketDisplay to restore the original framebuffer size.
 - Audio streaming, desktop notifications, Live Activities, and password pairing are not implemented.
 - Transport encryption and certificate authentication are not implemented. Use only on a trusted private LAN; never expose port `47832` to the public internet or send sensitive input through it.
 - The desktop app does not launch automatically at startup.
