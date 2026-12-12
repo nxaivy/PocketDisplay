@@ -254,6 +254,9 @@ class PocketDisplayServer:
                     break
                 jpeg = bytes(buffer[start:end + 2])
                 del buffer[:end + 2]
+                # Drop stale frames rather than queueing latency when the phone is slower.
+                if writer.transport.get_write_buffer_size() > 512 * 1024:
+                    continue
                 try:
                     writer.write(len(jpeg).to_bytes(4, "big") + jpeg)
                     await writer.drain()
