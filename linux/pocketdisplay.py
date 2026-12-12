@@ -74,13 +74,25 @@ class PocketDisplayServer:
         self.clients = set()
         self.usb_proxy = None
         self.usb_thread = None
+        self.display_mode = "Mirror"
+        self.capture_origin = (0, 0)
+        self.original_screen_size = None
+        self.secondary_active = False
 
     def start(self):
         self.thread = threading.Thread(target=self._thread_main, daemon=True)
         self.thread.start()
 
     def _thread_main(self):
-        asyncio.run(self._serve())
+        try:
+            asyncio.run(self._serve())
+        except OSError as error:
+            if error.errno == 98:
+                self.events.put(("error", f"Port {PORT} is already in use. Another PocketDisplay instance may still be running. Close it, then restart this app."))
+            else:
+                self.events.put(("error", f"Could not start the display server: {error}"))
+        except Exception as error:
+            self.events.put(("error", f"Display server failed: {error}"))
 
     def start_usb(self):
         if not shutil.which("iproxy"):
@@ -112,8 +124,8 @@ class PocketDisplayServer:
                 self.usb_proxy = None
 
     async def _usb_connect(self):
-        self.events.put(("status", "Waiting for iPhone USB connection…"))
-        deadline = asyncio.get_running_loop().time() + 30
+        self.events.put(("status", "USB bridge started · waiting for iPhone app…"))
+        deadline = asyncio.get_running_loop().time() + 18
         while asyncio.get_running_loop().time() < deadline:
             if self.stopping.is_set():
                 return
@@ -130,7 +142,7 @@ class PocketDisplayServer:
                     writer.close()
                     await writer.wait_closed()
                 if connected:
-                    self.events.put(("disconnected", "iPhone over USB"))
+                    self.events.put(("status", "USB disconnected · ready to retry"))
                     return
             except (ConnectionError, OSError, asyncio.TimeoutError):
                 pass
@@ -153,6 +165,12 @@ class PocketDisplayServer:
     async def _client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         peer = writer.get_extra_info("peername")
         address = str(peer[0]) if peer else "Unknown device"
+        peer_socket = writer.get_extra_info("socket")
+        if peer_socket:
+            try:
+                peer_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
         pending = PendingClient(address, threading.Event())
         key = id(writer)
         self.pending[key] = pending
@@ -204,16 +222,30 @@ class PocketDisplayServer:
             await self._send_json(writer, {"type": "error", "message": "No X11 display found."})
             return False
 
-        size = self._screen_size()
-        fps = max(1, min(int(prefs.get("maximumFrameRate", 30)), 30))
+        screen_size = self._screen_size()
+        fps = max(1, min(int(prefs.get("maximumFrameRate", 24)), 30))
         resolution = prefs.get("resolution", "Auto")
-        target = self._target_size(resolution, size)
-        quality = {"Low": 12, "Balanced": 8, "High": 5}.get(prefs.get("quality", "Balanced"), 8)
+        target = self._target_size(resolution, screen_size)
+        if self.display_mode == "Secondary display":
+            capture_x, capture_y = self.capture_origin
+            capture_size = (1280, 720)
+        else:
+            source_w, source_h = screen_size
+            crop_w = min(source_w, int(source_h * 16 / 9))
+            crop_h = min(source_h, int(source_w * 9 / 16))
+            crop_w -= crop_w % 2
+            crop_h -= crop_h % 2
+            capture_x = max(0, (source_w - crop_w) // 2)
+            capture_y = max(0, (source_h - crop_h) // 2)
+            capture_size = (crop_w, crop_h)
+        quality = {"Low": 15, "Balanced": 10, "High": 7}.get(prefs.get("quality", "Balanced"), 10)
+        input_display = f"{display}+{capture_x},{capture_y}"
         command = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-f", "x11grab", "-framerate", str(fps), "-video_size", f"{size[0]}x{size[1]}",
-            "-i", display, "-vf", f"fps={fps},scale={target[0]}:{target[1]}:force_original_aspect_ratio=decrease",
-            "-q:v", str(quality), "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-fflags", "nobuffer",
+            "-f", "x11grab", "-framerate", str(fps), "-video_size", f"{capture_size[0]}x{capture_size[1]}",
+            "-i", input_display,
+            "-vf", f"fps={fps},scale={target[0]}:{target[1]}:flags=fast_bilinear",
+            "-q:v", str(quality), "-flush_packets", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
         ]
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
@@ -240,7 +272,15 @@ class PocketDisplayServer:
                         y = max(0.0, min(1.0, float(message.get("y", 0))))
                     except (TypeError, ValueError):
                         continue
-                    px, py = int(x * (size[0] - 1)), int(y * (size[1] - 1))
+                    if self.display_mode == "Secondary display":
+                        px = self.capture_origin[0] + int(x * 1279)
+                        py = self.capture_origin[1] + int(y * 719)
+                    else:
+                        source_w, source_h = screen_size
+                        crop_w = min(source_w, int(source_h * 16 / 9))
+                        crop_h = min(source_h, int(source_w * 9 / 16))
+                        px = max(0, (source_w - crop_w) // 2) + int(x * (crop_w - 1))
+                        py = max(0, (source_h - crop_h) // 2) + int(y * (crop_h - 1))
                     await self._run_xdotool("mousemove", str(px), str(py))
                     button = message.get("button")
                     if button in ("left", "right", "middle"):
@@ -276,7 +316,7 @@ class PocketDisplayServer:
                 jpeg = bytes(buffer[start:end + 2])
                 del buffer[:end + 2]
                 # Drop stale frames rather than queueing latency when the phone is slower.
-                if writer.transport.get_write_buffer_size() > 512 * 1024:
+                if writer.transport.get_write_buffer_size() > 128 * 1024:
                     continue
                 try:
                     writer.write(len(jpeg).to_bytes(4, "big") + jpeg)
@@ -287,6 +327,37 @@ class PocketDisplayServer:
     async def _send_json(self, writer, value):
         writer.write(json.dumps(value).encode() + b"\n")
         await writer.drain()
+
+    def enable_secondary_display(self):
+        if not shutil.which("xrandr"):
+            raise RuntimeError("Secondary display needs xrandr. Install it with: sudo apt install x11-xserver-utils")
+        width, height = self._screen_size()
+        self.original_screen_size = (width, height)
+        self.capture_origin = (width, 0)
+        expanded_width = width + 1280
+        expanded_height = max(height, 720)
+        subprocess.run(["xrandr", "--fb", f"{expanded_width}x{expanded_height}"],
+                       check=True, capture_output=True, text=True, timeout=5)
+        try:
+            subprocess.run(["xrandr", "--setmonitor", "PocketDisplay",
+                            f"1280/339x720/191+{width}+0", "none"],
+                           check=True, capture_output=True, text=True, timeout=5)
+        except Exception:
+            subprocess.run(["xrandr", "--fb", f"{width}x{height}"],
+                           check=False, capture_output=True, text=True, timeout=5)
+            raise
+        self.secondary_active = True
+        self.events.put(("status", "Secondary display ready · 1280 × 720"))
+
+    def disable_secondary_display(self):
+        if not self.secondary_active or not self.original_screen_size:
+            return
+        subprocess.run(["xrandr", "--delmonitor", "PocketDisplay"],
+                       check=False, capture_output=True, text=True, timeout=5)
+        width, height = self.original_screen_size
+        subprocess.run(["xrandr", "--fb", f"{width}x{height}"],
+                       check=False, capture_output=True, text=True, timeout=5)
+        self.secondary_active = False
 
     def _screen_size(self):
         try:
@@ -306,9 +377,7 @@ class PocketDisplayServer:
             "1920 × 1080": (1920, 1080), "2560 × 1440": (2560, 1440)
         }
         if resolution == "Auto" or resolution not in mapping:
-            width, height = source
-            scale = min(1.0, 1280 / max(width, 1), 720 / max(height, 1))
-            return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
+            return 1280, 720
         return mapping[resolution]
 
     def approve(self, key, allowed):
@@ -323,6 +392,10 @@ class PocketDisplayServer:
             self.loop.call_soon_threadsafe(self.server.close)
         if self.publisher:
             self.publisher.terminate()
+        try:
+            self.disable_secondary_display()
+        except (OSError, subprocess.SubprocessError):
+            pass
         if self.usb_proxy:
             self.usb_proxy.terminate()
 
@@ -331,8 +404,8 @@ class PocketDisplayWindow:
     def __init__(self, root):
         self.root = root
         self.root.title("PocketDisplay")
-        self.root.geometry("430x330")
-        self.root.minsize(390, 300)
+        self.root.geometry("430x390")
+        self.root.minsize(390, 350)
         icon_path = os.path.expanduser("~/.local/share/icons/hicolor/256x256/apps/pocketdisplay.png")
         self.icon_image = None
         if os.path.isfile(icon_path):
@@ -357,7 +430,11 @@ class PocketDisplayWindow:
                   foreground="#777").pack(anchor="w", pady=(3, 18))
         ttk.Label(outer, text="Computer name").pack(anchor="w")
         self.name_var = tk.StringVar(value=self.name)
-        ttk.Entry(outer, textvariable=self.name_var).pack(fill="x", pady=(5, 14))
+        ttk.Entry(outer, textvariable=self.name_var).pack(fill="x", pady=(5, 12))
+        ttk.Label(outer, text="Display mode").pack(anchor="w")
+        self.display_mode_var = tk.StringVar(value="Mirror")
+        ttk.Combobox(outer, textvariable=self.display_mode_var,
+                     values=("Mirror", "Secondary display"), state="readonly").pack(fill="x", pady=(5, 10))
         self.status_var = tk.StringVar(value="Not sharing")
         ttk.Label(outer, textvariable=self.status_var).pack(anchor="w", pady=(4, 4))
         self.address_var = tk.StringVar(value=f"Local address: {get_lan_ip()}")
@@ -402,6 +479,15 @@ class PocketDisplayWindow:
                                  "This first desktop build captures X11 sessions. Wayland screen capture needs the desktop portal and will be added separately.")
             return
         self.server = PocketDisplayServer(self.name_var.get().strip() or self.name, self.events)
+        self.server.display_mode = self.display_mode_var.get()
+        if self.server.display_mode == "Secondary display":
+            try:
+                self.server.enable_secondary_display()
+            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                messagebox.showerror("Secondary display unavailable",
+                                     f"Could not create the virtual X11 monitor.\\n\\n{error}\\n\\nYour physical display has not been changed.")
+                self.server = None
+                return
         self.server.start()
         self.start_button.configure(state="disabled")
         self.status_var.set("Starting…")
@@ -409,6 +495,14 @@ class PocketDisplayWindow:
     def connect_usb(self):
         if not self.server:
             self.server = PocketDisplayServer(self.name_var.get().strip() or self.name, self.events)
+            self.server.display_mode = self.display_mode_var.get()
+            if self.server.display_mode == "Secondary display":
+                try:
+                    self.server.enable_secondary_display()
+                except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                    messagebox.showerror("Secondary display unavailable", str(error))
+                    self.server = None
+                    return
         self.server.start_usb()
         self.status_var.set("Starting USB bridge…")
 
@@ -427,6 +521,11 @@ class PocketDisplayWindow:
                     if self.server:
                         self.status_var.set(f"Listening on port {PORT}")
                 elif kind == "error":
+                    self.status_var.set("Not sharing")
+                    self.start_button.configure(state="normal")
+                    if self.server:
+                        self.server.stop()
+                        self.server = None
                     messagebox.showerror("PocketDisplay", payload)
         except queue.Empty:
             pass

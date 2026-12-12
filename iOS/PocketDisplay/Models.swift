@@ -21,7 +21,7 @@ struct Computer: Identifiable, Codable, Hashable {
 
 struct DisplayPreferences: Codable {
     var resolution = "Auto"
-    var maximumFrameRate = 30
+    var maximumFrameRate = 24
     var quality = "Balanced"
     var audioEnabled = true
     var keyboardEnabled = true

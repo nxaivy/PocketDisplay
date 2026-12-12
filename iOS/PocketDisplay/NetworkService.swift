@@ -92,7 +92,10 @@ final class ComputerConnection: ObservableObject {
     func connect(to endpoint: NWEndpoint, preferences: DisplayPreferences) {
         disconnect()
         status = .connecting
-        let connection = NWConnection(to: endpoint, using: .tcp)
+        let tcpOptions = NWProtocolTCP.Options()
+        tcpOptions.noDelay = true
+        let parameters = NWParameters(tls: nil, tcp: tcpOptions)
+        let connection = NWConnection(to: endpoint, using: parameters)
         self.connection = connection
         connection.stateUpdateHandler = { [weak self] state in
             DispatchQueue.main.async {
@@ -175,7 +178,10 @@ final class USBDisplayListener: ObservableObject {
         self.preferences = preferences
         guard listener == nil else { return }
         do {
-            let listener = try NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: 47833)!)
+            let tcpOptions = NWProtocolTCP.Options()
+            tcpOptions.noDelay = true
+            let parameters = NWParameters(tls: nil, tcp: tcpOptions)
+            let listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: 47833)!)
             self.listener = listener
             listener.newConnectionHandler = { [weak self] connection in
                 self?.accept(connection)
@@ -185,6 +191,8 @@ final class USBDisplayListener: ObservableObject {
                     self?.isListening = (state == .ready)
                     if case .failed(let error) = state {
                         self?.errorMessage = error.localizedDescription
+                    } else if case .waiting(let error) = state {
+                        self?.errorMessage = "USB listener is waiting: \(error.localizedDescription)"
                     }
                 }
             }
