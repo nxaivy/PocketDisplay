@@ -21,7 +21,7 @@ struct SettingsView: View {
                         ForEach(DisplayPreferences.resolutions, id: \.self) { Text($0).tag($0) }
                     }
                     Picker("Maximum frame rate", selection: $store.preferences.maximumFrameRate) {
-                        ForEach([15, 24, 30], id: \.self) { rate in
+                        ForEach([15, 24, 30, 60], id: \.self) { rate in
                             Text("\(rate) FPS").tag(rate)
                         }
                     }
