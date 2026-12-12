@@ -168,7 +168,7 @@ final class USBDisplayListener: ObservableObject {
     private let queue = DispatchQueue(label: "PocketDisplay.usb-listener")
     private var listener: NWListener?
     private var connection: NWConnection?
-    private var receiveBuffer = Data()
+    private let frameDecoder = JPEGFrameDecoder()
     private var preferences = DisplayPreferences()
 
     func start(preferences: DisplayPreferences) {
@@ -200,7 +200,7 @@ final class USBDisplayListener: ObservableObject {
     private func accept(_ connection: NWConnection) {
         self.connection?.cancel()
         self.connection = connection
-        receiveBuffer.removeAll(keepingCapacity: true)
+        frameDecoder.reset()
         connection.stateUpdateHandler = { [weak self] state in
             DispatchQueue.main.async {
                 self?.isConnected = (state == .ready)
@@ -259,7 +259,7 @@ final class USBDisplayListener: ObservableObject {
         listener?.cancel()
         connection = nil
         listener = nil
-        receiveBuffer.removeAll()
+        frameDecoder.reset()
         latestFrame = nil
         isListening = false
         isConnected = false
