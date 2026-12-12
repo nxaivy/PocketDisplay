@@ -58,6 +58,16 @@ python3 linux/pocketdisplay.py
 
 The app checks for runtime dependencies and asks before attempting installation. Nothing is installed without approval. Keep the app open while connected. If discovery does not work, confirm both devices are on the same Wi-Fi network and use the computer's LAN IP in the iPhone app.
 
+## Direct USB connection (no internet required)
+
+1. Install/update the Linux companion so `usbmuxd` and `iproxy` are installed.
+2. Connect the iPhone to Linux with a data-capable USB cable and unlock it.
+3. Open PocketDisplay on the iPhone and choose **Connect by USB**. Leave that screen open.
+4. In the Linux companion, choose **Connect iPhone by USB**.
+5. Accept the iPhone trust prompt if iOS displays one.
+
+Linux starts `iproxy` to forward the USB-muxed device port to the iPhone app listener. This is direct USB transport and does not use Personal Hotspot or cellular data. The iPhone app must remain in the foreground during the session.
+
 ## iPhone
 
 Open `iOS/PocketDisplay.xcodeproj` in Xcode, build for iOS, and sign the app with your Apple development team. The bundle identifier is `com.nxaivy.pockedisplay`.
