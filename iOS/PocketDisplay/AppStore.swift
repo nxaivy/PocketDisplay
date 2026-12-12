@@ -5,11 +5,21 @@ import SwiftUI
 final class AppStore: ObservableObject {
     @Published var savedComputers: [Computer] = []
     @Published var preferences = DisplayPreferences()
+    @Published var appearanceMode = "System"
     @Published var password = ""
     @Published var requirePassword = false
 
+    var preferredColorScheme: ColorScheme? {
+        switch appearanceMode {
+        case "Light": return .light
+        case "Dark": return .dark
+        default: return nil
+        }
+    }
+
     private let computersKey = "savedComputers"
     private let preferencesKey = "displayPreferences"
+    private let appearanceKey = "appearanceMode"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: computersKey),
@@ -20,6 +30,7 @@ final class AppStore: ObservableObject {
            let decoded = try? JSONDecoder().decode(DisplayPreferences.self, from: data) {
             preferences = decoded
         }
+        appearanceMode = UserDefaults.standard.string(forKey: appearanceKey) ?? "System"
     }
 
     func save(_ computer: Computer) {
@@ -33,6 +44,10 @@ final class AppStore: ObservableObject {
     func remove(_ computer: Computer) {
         savedComputers.removeAll { $0.id == computer.id }
         persistComputers()
+    }
+
+    func saveAppearance() {
+        UserDefaults.standard.set(appearanceMode, forKey: appearanceKey)
     }
 
     func savePreferences() {
