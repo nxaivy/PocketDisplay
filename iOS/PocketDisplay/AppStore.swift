@@ -29,7 +29,7 @@ final class AppStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: preferencesKey),
            let decoded = try? JSONDecoder().decode(DisplayPreferences.self, from: data) {
             preferences = decoded
-            preferences.maximumFrameRate = min(max(decoded.maximumFrameRate, 15), 30)
+            preferences.maximumFrameRate = min(max(decoded.maximumFrameRate, 15), 60)
         }
         appearanceMode = UserDefaults.standard.string(forKey: appearanceKey) ?? "System"
     }
