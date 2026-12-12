@@ -25,13 +25,13 @@ APP_NAME = "PocketDisplay"
 
 def package_manager():
     if shutil.which("apt-get"):
-        return ["pkexec", "apt-get", "install", "-y", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon"]
+        return ["pkexec", "apt-get", "install", "-y", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon", "usbmuxd", "libusbmuxd-utils"]
     if shutil.which("dnf"):
-        return ["pkexec", "dnf", "install", "-y", "ffmpeg", "xdotool", "avahi-tools", "avahi"]
+        return ["pkexec", "dnf", "install", "-y", "ffmpeg", "xdotool", "avahi-tools", "avahi", "usbmuxd", "libusbmuxd"]
     if shutil.which("pacman"):
-        return ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "ffmpeg", "xdotool", "avahi"]
+        return ["pkexec", "pacman", "-S", "--needed", "--noconfirm", "ffmpeg", "xdotool", "avahi", "usbmuxd", "libusbmuxd"]
     if shutil.which("zypper"):
-        return ["pkexec", "zypper", "--non-interactive", "install", "ffmpeg", "xdotool", "avahi"]
+        return ["pkexec", "zypper", "--non-interactive", "install", "ffmpeg", "xdotool", "avahi", "usbmuxd", "libusbmuxd-tools"]
     return None
 
 
@@ -40,6 +40,7 @@ def missing_dependencies():
         ("FFmpeg", "ffmpeg"),
         ("xdotool", "xdotool"),
         ("Avahi publisher", "avahi-publish-service"),
+        ("iPhone USB bridge", "iproxy"),
     ) if not shutil.which(command)]
 
 
