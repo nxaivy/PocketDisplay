@@ -1,5 +1,6 @@
 import SwiftUI
 import Network
+import UIKit
 
 struct DisplaySessionView: View {
     @EnvironmentObject private var store: AppStore
