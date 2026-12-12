@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Combine
 
 final class ComputerDiscovery: ObservableObject {
     @Published private(set) var computers: [Computer] = []
