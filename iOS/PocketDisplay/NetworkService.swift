@@ -2,6 +2,37 @@ import Foundation
 import Network
 import Combine
 
+
+/// Decodes length-prefixed JPEG frames without Base64/JSON overhead.
+private final class JPEGFrameDecoder {
+    private var buffer = Data()
+    private let maximumFrameSize = 8 * 1024 * 1024
+
+    func append(_ data: Data) -> Data? {
+        buffer.append(data)
+        var latestFrame: Data?
+        while buffer.count >= 4 {
+            let start = buffer.startIndex
+            let length = (Int(buffer[start]) << 24)
+                | (Int(buffer[buffer.index(start, offsetBy: 1)]) << 16)
+                | (Int(buffer[buffer.index(start, offsetBy: 2)]) << 8)
+                | Int(buffer[buffer.index(start, offsetBy: 3)])
+            guard length > 0, length <= maximumFrameSize else {
+                buffer.removeAll(keepingCapacity: true)
+                return latestFrame
+            }
+            guard buffer.count >= length + 4 else { break }
+            let frameStart = buffer.index(start, offsetBy: 4)
+            let frameEnd = buffer.index(frameStart, offsetBy: length)
+            latestFrame = buffer.subdata(in: frameStart..<frameEnd)
+            buffer.removeSubrange(start..<frameEnd)
+        }
+        return latestFrame
+    }
+
+    func reset() { buffer.removeAll(keepingCapacity: true) }
+}
+
 final class ComputerDiscovery: ObservableObject {
     @Published private(set) var computers: [Computer] = []
     private var browser: NWBrowser?
@@ -56,7 +87,7 @@ final class ComputerConnection: ObservableObject {
     @Published var latestFrame: Data?
     private var connection: NWConnection?
     private let queue = DispatchQueue(label: "PocketDisplay.connection")
-    private var receiveBuffer = Data()
+    private let frameDecoder = JPEGFrameDecoder()
 
     func connect(to endpoint: NWEndpoint, preferences: DisplayPreferences) {
         disconnect()
@@ -104,8 +135,7 @@ final class ComputerConnection: ObservableObject {
     private func receive() {
         connection?.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
             guard let self else { return }
-            if let data { self.receiveBuffer.append(data) }
-            self.consumeMessages()
+            if let data { self.consumeFrames(data) }
             if error != nil || complete {
                 DispatchQueue.main.async { self.status = .disconnected }
                 return
@@ -114,22 +144,15 @@ final class ComputerConnection: ObservableObject {
         }
     }
 
-    private func consumeMessages() {
-        while let newline = receiveBuffer.firstIndex(of: 0x0A) {
-            let packet = receiveBuffer.prefix(upTo: newline)
-            receiveBuffer.removeSubrange(...newline)
-            guard let message = try? JSONSerialization.jsonObject(with: Data(packet)) as? [String: Any],
-                  message["type"] as? String == "frame",
-                  let encoded = message["jpeg"] as? String,
-                  let imageData = Data(base64Encoded: encoded) else { continue }
-            DispatchQueue.main.async { self.latestFrame = imageData }
-        }
+    private func consumeFrames(_ data: Data) {
+        guard let frame = frameDecoder.append(data) else { return }
+        DispatchQueue.main.async { self.latestFrame = frame }
     }
 
     func disconnect() {
         connection?.cancel()
         connection = nil
-        receiveBuffer.removeAll()
+        frameDecoder.reset()
         latestFrame = nil
         status = .disconnected
     }
@@ -140,6 +163,7 @@ final class ComputerConnection: ObservableObject {
 final class USBDisplayListener: ObservableObject {
     @Published private(set) var isListening = false
     @Published private(set) var isConnected = false
+    @Published private(set) var errorMessage: String?
     @Published var latestFrame: Data?
     private let queue = DispatchQueue(label: "PocketDisplay.usb-listener")
     private var listener: NWListener?
@@ -159,11 +183,17 @@ final class USBDisplayListener: ObservableObject {
             listener.stateUpdateHandler = { [weak self] state in
                 DispatchQueue.main.async {
                     self?.isListening = (state == .ready)
+                    if case .failed(let error) = state {
+                        self?.errorMessage = error.localizedDescription
+                    }
                 }
             }
             listener.start(queue: queue)
         } catch {
-            DispatchQueue.main.async { self.isListening = false }
+            DispatchQueue.main.async {
+                self.isListening = false
+                self.errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -196,8 +226,7 @@ final class USBDisplayListener: ObservableObject {
     private func receive() {
         connection?.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
             guard let self else { return }
-            if let data { self.receiveBuffer.append(data) }
-            self.consumeFrames()
+            if let data { self.consumeFrames(data) }
             if error != nil || complete {
                 DispatchQueue.main.async { self.isConnected = false }
                 return
@@ -206,16 +235,9 @@ final class USBDisplayListener: ObservableObject {
         }
     }
 
-    private func consumeFrames() {
-        while let newline = receiveBuffer.firstIndex(of: 0x0A) {
-            let packet = receiveBuffer.prefix(upTo: newline)
-            receiveBuffer.removeSubrange(...newline)
-            guard let object = try? JSONSerialization.jsonObject(with: Data(packet)) as? [String: Any],
-                  object["type"] as? String == "frame",
-                  let encoded = object["jpeg"] as? String,
-                  let frame = Data(base64Encoded: encoded) else { continue }
-            DispatchQueue.main.async { self.latestFrame = frame }
-        }
+    private func consumeFrames(_ data: Data) {
+        guard let frame = frameDecoder.append(data) else { return }
+        DispatchQueue.main.async { self.latestFrame = frame }
     }
 
     func send(_ message: WireMessage) {
@@ -239,5 +261,6 @@ final class USBDisplayListener: ObservableObject {
         latestFrame = nil
         isListening = false
         isConnected = false
+        errorMessage = nil
     }
 }
