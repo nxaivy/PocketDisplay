@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101112">
-  <meta name="description" content="Turn your iPhone into a second screen and input device for your Linux computer. Connect over local Wi-Fi or directly by USB.">
-  <meta property="og:title" content="PocketDisplay — Your iPhone, another screen.">
-  <meta property="og:description" content="A Linux desktop companion that brings your computer screen to your iPhone.">
+  <meta name="description" content="Turn your iPhone® into a second screen and input device for your Linux computer. Connect over local Wi-Fi or directly by USB.">
+  <meta property="og:title" content="PocketDisplay — Your iPhone®, another screen.">
+  <meta property="og:description" content="A Linux desktop companion that brings your computer screen to your iPhone®.">
   <meta property="og:type" content="website">
-  <title>PocketDisplay — Your iPhone, another screen.</title>
+  <title>PocketDisplay — Your iPhone®, another screen.</title>
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nxaivy/PocketDisplay/main/images/App_Icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root{color-scheme:dark;--bg:#101112;--panel:#17191b;--panel2:#1d2022;--text:#f4f5f4;--muted:#a2a7a5;--line:#2b302f;--mint:#b9f3d2;--mint2:#80d9ac;--max:1120px}
     *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.012em}a{color:inherit;text-decoration:none}button{font:inherit}.wrap{width:min(var(--max),calc(100% - 44px));margin:auto}
@@ -26,6 +26,9 @@
     /* Clean, neutral visual system */
     :root{color-scheme:light;--bg:#f7f8f8;--panel:#ffffff;--panel2:#f0f2f2;--text:#202625;--muted:#68716f;--line:#e1e5e3;--mint:#286b55;--mint2:#397e67}
     body{background:var(--bg);color:var(--text);font-family:"Red Hat Display",sans-serif;letter-spacing:0}
+    .iphone-word{font-family:"Geist",sans-serif;font-weight:600;white-space:nowrap}
+    .iphone-word sup{font:inherit;font-size:.56em;vertical-align:super;margin-left:.02em}
+    html.apple-device .iphone-word{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",sans-serif}
     .nav{border-bottom:1px solid var(--line)}
     .brand{font-weight:700;letter-spacing:-.025em}
     .navlinks{color:#4f5956}
@@ -78,11 +81,11 @@
 <main>
   <div class="wrap hero">
     <div>
-      <div class="eyebrow"><span class="dot"></span> Linux + iPhone</div>
-      <h1>Your iPhone.<br><span>Another screen.</span></h1>
-      <p class="lead">Give your Linux computer a little more room. PocketDisplay brings your desktop to your iPhone, with touch-friendly pointer and keyboard input.</p>
+      <div class="eyebrow"><span class="dot"></span> Linux + <span class="iphone-word">iPhone<sup>®</sup></span></div>
+      <h1>Your <span class="iphone-word">iPhone<sup>®</sup></span>.<br><span>Another screen.</span></h1>
+      <p class="lead">Give your Linux computer a little more room. PocketDisplay brings your desktop to your <span class="iphone-word">iPhone<sup>®</sup></span>, with touch-friendly pointer and keyboard input.</p>
       <div class="actions"><a class="button primary" href="#get-started">Get started <span aria-hidden="true">&nbsp;</span></a><a class="button secondary" href="#features">Explore features</a></div>
-      <div class="fine">Early-stage software · X11 Linux desktop · iPhone app</div>
+      <div class="fine">Early-stage software · X11 Linux desktop · <span class="iphone-word">iPhone<sup>®</sup></span> app</div>
     </div>
     <div class="visual">
       <img class="product-image" src="https://raw.githubusercontent.com/nxaivy/PocketDisplay/main/images/README_header.png" alt="PocketDisplay app and Linux desktop preview">
@@ -90,30 +93,30 @@
   </div>
   <div class="trust"><div class="wrap trustrow"><span><strong>Local connection</strong> — no cloud streaming</span><span><strong>Wi-Fi or USB</strong> — your choice</span><span><strong>Open source</strong> — MIT licensed</span></div></div>
   <section id="features"><div class="wrap">
-    <div class="sectionhead"><div class="kicker">Made to work simply</div><h2>A second screen, without the extra hardware.</h2><p>Use the devices you already have. PocketDisplay pairs a lightweight Linux companion with a native iPhone app.</p></div>
+    <div class="sectionhead"><div class="kicker">Made to work simply</div><h2>A second screen, without the extra hardware.</h2><p>Use the devices you already have. PocketDisplay pairs a lightweight Linux companion with a native <span class="iphone-word">iPhone<sup>®</sup></span> app.</p></div>
     <div class="grid">
       <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>16:9 desktop view</h3><p>A centered widescreen crop keeps the display consistent on your phone.</p></article>
       <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a11 11 0 0 1 14 0M8 12a6.5 6.5 0 0 1 8 0m-5 3a2 2 0 0 1 2 0M12 19h.01"/></svg></div><h3>Wi-Fi connection</h3><p>Find your computer on your local network, or connect using its LAN address.</p></article>
       <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h14m-4-4 4 4-4 4M17 17H3m4-4-4 4 4 4"/></svg></div><h3>Direct USB</h3><p>Connect over a data-capable cable using Apple's usbmuxd forwarding. No hotspot or mobile data.</p></article>
-      <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15h8"/></svg></div><h3>Input from iPhone</h3><p>Send keyboard text and pointer movement or clicks back to your Linux computer.</p></article>
+      <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15h8"/></svg></div><h3>Input from <span class="iphone-word">iPhone<sup>®</sup></span></h3><p>Send keyboard text and pointer movement or clicks back to your Linux computer.</p></article>
       <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg></div><h3>Mirror or extend</h3><p>Mirror your current desktop, or try the experimental 1280 × 720 secondary X11 monitor.</p></article>
       <article class="card"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M12 11a1 1 0 1 0 1 1"/></svg></div><h3>Local-first design</h3><p>Your screen stream stays on your local connection. No cloud account is required.</p></article>
     </div>
   </div></section>
   <section id="how"><div class="wrap">
-    <div class="sectionhead"><div class="kicker">Get connected</div><h2>Up and running in a few steps.</h2><p>Install the desktop companion on Linux, then open PocketDisplay on your iPhone.</p></div>
+    <div class="sectionhead"><div class="kicker">Get connected</div><h2>Up and running in a few steps.</h2><p>Install the desktop companion on Linux, then open PocketDisplay on your <span class="iphone-word">iPhone<sup>®</sup></span>.</p></div>
     <div class="split">
       <div class="feature"><span class="tag">01 · Linux desktop</span><h3>Install the companion</h3><p>Run the installer in a terminal. It detects supported package managers and asks before installing missing system dependencies.</p>
         <div class="terminal"><button class="copy" data-copy="curl -fsSL https://raw.githubusercontent.com/nxaivy/PocketDisplay/main/linux/install.sh | bash">Copy</button><span class="muted">$</span> curl -fsSL https://raw.githubusercontent.com/nxaivy/PocketDisplay/main/linux/install.sh | bash</div>
       </div>
-      <div class="feature"><span class="tag">02 · iPhone</span><h3>Build and install the app</h3><p>Get the latest unsigned iOS build from GitHub Actions. Sign it with a compatible Apple development setup before installing.</p><a class="button secondary" href="https://github.com/nxaivy/PocketDisplay/actions">Open iOS builds </a></div>
+      <div class="feature"><span class="tag">02 · <span class="iphone-word">iPhone<sup>®</sup></span></span><h3>Build and install the app</h3><p>Get the latest unsigned iOS build from GitHub Actions. Sign it with a compatible Apple development setup before installing.</p><a class="button secondary" href="https://github.com/nxaivy/PocketDisplay/actions">Open iOS builds </a></div>
     </div>
-    <div class="steps"><div class="step"><b>Choose a connection</b>Use local Wi-Fi discovery or connect directly with a USB cable.</div><div class="step"><b>Approve the session</b>Accept the incoming connection prompt on the Linux computer.</div><div class="step"><b>Start using your display</b>View the desktop and use the iPhone for pointer and keyboard input.</div></div>
+    <div class="steps"><div class="step"><b>Choose a connection</b>Use local Wi-Fi discovery or connect directly with a USB cable.</div><div class="step"><b>Approve the session</b>Accept the incoming connection prompt on the Linux computer.</div><div class="step"><b>Start using your display</b>View the desktop and use the <span class="iphone-word">iPhone<sup>®</sup></span> for pointer and keyboard input.</div></div>
   </div></section>
   <section id="pricing"><div class="wrap">
     <div class="sectionhead"><div class="kicker">Pricing</div><h2>Start free. Help shape what comes next.</h2><p>PocketDisplay is currently an early-stage open-source project. There are no paid plans or subscriptions available yet.</p></div>
     <div class="pricing">
-      <article class="pricecard featured"><span class="tag">Available now</span><h3>Community edition</h3><div class="price">Free</div><p>MIT-licensed source code. Download, build, use, and contribute.</p><ul><li>Linux desktop companion</li><li>iPhone app source</li><li>Wi-Fi and direct USB transport</li><li>Community updates on GitHub</li></ul><a class="button primary" href="https://github.com/nxaivy/PocketDisplay">Explore the project ↗</a></article>
+      <article class="pricecard featured"><span class="tag">Available now</span><h3>Community edition</h3><div class="price">Free</div><p>MIT-licensed source code. Download, build, use, and contribute.</p><ul><li>Linux desktop companion</li><li><span class="iphone-word">iPhone<sup>®</sup></span> app source</li><li>Wi-Fi and direct USB transport</li><li>Community updates on GitHub</li></ul><a class="button primary" href="https://github.com/nxaivy/PocketDisplay">Explore the project ↗</a></article>
       <article class="pricecard"><span class="tag">Future plans</span><h3>More ways to support</h3><div class="price">Not available</div><p>Paid extras and support options may be explored as the project becomes more reliable.</p><ul><li>No paid features are being sold today</li><li>No recurring charges</li><li>Roadmap shaped by real user feedback</li></ul><a class="button secondary" href="https://github.com/nxaivy/PocketDisplay/issues">Suggest an idea ↗</a></article>
     </div>
     <div class="note">PocketDisplay's current repository is MIT licensed. The community edition remains usable under that license; future paid services would be separate offerings.</div>
@@ -122,16 +125,18 @@
     <div class="sectionhead"><div class="kicker">A few details</div><h2>Before you connect.</h2></div>
     <div class="faq">
       <details><summary>Which Linux desktops are supported?</summary><p>The current desktop companion targets X11 sessions on Ubuntu, Debian, Fedora, and compatible distributions. Wayland screen capture is not implemented yet.</p></details>
-      <details><summary>Does USB need Wi-Fi or mobile data?</summary><p>No. Direct USB uses Apple's usbmuxd forwarding through iproxy. You need a data-capable cable, an unlocked iPhone, and the iPhone app open during the session.</p></details>
+      <details><summary>Does USB need Wi-Fi or mobile data?</summary><p>No. Direct USB uses Apple's usbmuxd forwarding through iproxy. You need a data-capable cable, an unlocked <span class="iphone-word">iPhone<sup>®</sup></span>, and the <span class="iphone-word">iPhone<sup>®</sup></span> app open during the session.</p></details>
       <details><summary>Is secondary display mode production-ready?</summary><p>No. It is experimental and depends on X11 RandR monitor support and how your window manager handles virtual monitors.</p></details>
       <details><summary>Does PocketDisplay stream audio?</summary><p>Not currently. Audio streaming, desktop notifications, and encrypted transport are not implemented.</p></details>
       <details><summary>Is my connection encrypted?</summary><p>Not currently. Use PocketDisplay only on a trusted private network. Do not expose its ports to the public internet or send sensitive input through it.</p></details>
     </div>
   </div></section>
-  <div class="wrap" id="get-started"><div class="cta"><div><h2>Give your iPhone<br>another job.</h2><p>Get the source, install the Linux companion, and try PocketDisplay.</p></div><div class="actions"><a class="button primary" href="https://github.com/nxaivy/PocketDisplay">Get PocketDisplay ↗</a><a class="button secondary" href="https://github.com/nxaivy/PocketDisplay/issues">Report an issue</a></div></div></div>
+  <div class="wrap" id="get-started"><div class="cta"><div><h2>Give your <span class="iphone-word">iPhone<sup>®</sup></span><br>another job.</h2><p>Get the source, install the Linux companion, and try PocketDisplay.</p></div><div class="actions"><a class="button primary" href="https://github.com/nxaivy/PocketDisplay">Get PocketDisplay ↗</a><a class="button secondary" href="https://github.com/nxaivy/PocketDisplay/issues">Report an issue</a></div></div></div>
 </main>
-<footer class="footer"><div class="wrap footrow"><span>© <span id="year"></span> PocketDisplay. Built for Linux + iPhone.</span><div class="footerlinks"><a href="https://github.com/nxaivy/PocketDisplay">GitHub</a><a href="https://github.com/nxaivy/PocketDisplay/blob/main/LICENSE">MIT License</a><a href="https://github.com/nxaivy/PocketDisplay/issues">Support</a></div></div></footer>
+<footer class="footer"><div class="wrap footrow"><span>© <span id="year"></span> PocketDisplay. Built for Linux + <span class="iphone-word">iPhone<sup>®</sup></span>.</span><div class="footerlinks"><a href="https://github.com/nxaivy/PocketDisplay">GitHub</a><a href="https://github.com/nxaivy/PocketDisplay/blob/main/LICENSE">MIT License</a><a href="https://github.com/nxaivy/PocketDisplay/issues">Support</a></div></div></footer>
 <script>
+  const isApple=/iPhone|iPad|iPod|Macintosh|MacIntel/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+  if(isApple)document.documentElement.classList.add('apple-device');
   const menu=document.getElementById('menu'),nav=document.getElementById('navlinks');
   menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.innerHTML=open?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'});
   nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'}));
