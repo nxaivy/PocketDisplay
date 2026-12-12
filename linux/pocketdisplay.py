@@ -377,9 +377,7 @@ class PocketDisplayServer:
             "1920 × 1080": (1920, 1080), "2560 × 1440": (2560, 1440)
         }
         if resolution == "Auto" or resolution not in mapping:
-            width, height = source
-            scale = min(1.0, 1280 / max(width, 1), 720 / max(height, 1))
-            return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
+            return 1280, 720
         return mapping[resolution]
 
     def approve(self, key, allowed):
@@ -517,6 +515,9 @@ class PocketDisplayWindow:
                 elif kind == "error":
                     self.status_var.set("Not sharing")
                     self.start_button.configure(state="normal")
+                    if self.server:
+                        self.server.stop()
+                        self.server = None
                     messagebox.showerror("PocketDisplay", payload)
         except queue.Empty:
             pass
