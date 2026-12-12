@@ -46,7 +46,7 @@ struct RootView: View {
                         if discovery.computers.isEmpty {
                             DiscoveryAnimation()
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 22)
+                                .padding(.vertical, 8)
                             VStack(alignment: .leading, spacing: 7) {
                                 Text("Looking for computers")
                                     .font(.title3.weight(.semibold))
@@ -132,50 +132,118 @@ struct RootView: View {
     }
 }
 
+/// Radar-style discovery animation. Everything is derived from the clock,
+/// so it never gets stuck after switching tabs or returning to the app.
 private struct DiscoveryAnimation: View {
-    @State private var animate = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(Color.blue.opacity(0.12), lineWidth: 1)
-                .frame(width: 154, height: 154)
-            Circle()
-                .stroke(Color.green.opacity(0.18), lineWidth: 1)
-                .frame(width: 112, height: 112)
-            Circle()
-                .trim(from: 0.02, to: 0.27)
-                .stroke(
-                    AngularGradient(colors: [.blue.opacity(0.05), .blue, .cyan], center: .center),
-                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
-                )
-                .frame(width: 154, height: 154)
-                .rotationEffect(.degrees(animate ? 360 : 0))
-            Circle()
-                .fill(Color.green.opacity(animate ? 0.04 : 0.16))
-                .frame(width: 112, height: 112)
-                .scaleEffect(animate ? 1.18 : 0.82)
-            Image(systemName: "desktopcomputer")
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(.blue)
-            Circle()
-                .fill(Color.cyan)
-                .frame(width: 8, height: 8)
-                .offset(y: -77)
-                .rotationEffect(.degrees(animate ? 360 : 0))
-            Circle()
-                .fill(Color.blue.opacity(0.7))
-                .frame(width: 6, height: 6)
-                .offset(x: 56, y: 0)
-                .rotationEffect(.degrees(animate ? -360 : 0))
-        }
-        .frame(height: 166)
-        .accessibilityHidden(true)
-        .onAppear {
-            withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
-                animate = true
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? 1.2 : timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                Canvas { context, size in
+                    drawRadar(in: context, size: size, time: time)
+                }
+                core(time: time)
             }
         }
+        .frame(height: 280)
+        .accessibilityHidden(true)
+    }
+
+    private func circle(_ center: CGPoint, _ radius: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                               width: radius * 2, height: radius * 2))
+    }
+
+    private func point(_ center: CGPoint, _ radius: CGFloat, _ angle: Double) -> CGPoint {
+        CGPoint(x: center.x + radius * CGFloat(cos(angle)),
+                y: center.y + radius * CGFloat(sin(angle)))
+    }
+
+    private func drawRadar(in context: GraphicsContext, size: CGSize, time: Double) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius = min(size.width, size.height) / 2 - 6
+        let sweep = (time / 3.6).truncatingRemainder(dividingBy: 1)
+        let sweepAngle = sweep * 2 * .pi
+
+        // Ambient glow
+        context.fill(circle(center, radius), with: .radialGradient(
+            Gradient(colors: [.blue.opacity(0.22), .blue.opacity(0.04), .clear]),
+            center: center, startRadius: 0, endRadius: radius))
+
+        // Static range rings
+        for fraction in [0.42, 0.61, 0.8, 1.0] {
+            context.stroke(circle(center, radius * CGFloat(fraction)),
+                           with: .color(.blue.opacity(0.14)), lineWidth: 1)
+        }
+
+        // Expanding sonar pulses
+        for index in 0..<3 {
+            let progress = (time / 2.7 + Double(index) / 3).truncatingRemainder(dividingBy: 1)
+            let pulse = 44 + (radius - 44) * CGFloat(progress)
+            context.stroke(circle(center, pulse),
+                           with: .color(.cyan.opacity((1 - progress) * 0.55)),
+                           lineWidth: CGFloat(3 - 2 * progress))
+        }
+
+        // Sweep beam with a fading tail
+        context.fill(circle(center, radius), with: .conicGradient(
+            Gradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: .clear, location: 0.66),
+                .init(color: .blue.opacity(0.14), location: 0.86),
+                .init(color: .cyan.opacity(0.45), location: 1)
+            ]),
+            center: center, angle: .radians(sweepAngle)))
+
+        var edge = Path()
+        edge.move(to: center)
+        edge.addLine(to: point(center, radius, sweepAngle))
+        context.stroke(edge, with: .color(.cyan.opacity(0.9)), lineWidth: 1.5)
+
+        // Data particles streaming toward the phone
+        for index in 0..<22 {
+            let seed = Double(index)
+            let speed = 0.22 + Double(index % 5) * 0.035
+            let progress = (time * speed + seed * 0.618).truncatingRemainder(dividingBy: 1)
+            let distance = radius - (radius - 46) * CGFloat(progress)
+            let angle = seed * 2.399 + progress * 0.9
+            context.fill(circle(point(center, distance, angle), 1.2 + CGFloat(progress)),
+                         with: .color(.cyan.opacity(sin(progress * .pi) * 0.8)))
+        }
+
+        // Blips that light up as the beam passes over them
+        let blips: [(turn: Double, distance: CGFloat)] = [
+            (0.08, 0.78), (0.31, 0.6), (0.54, 0.9), (0.71, 0.55), (0.9, 0.82)
+        ]
+        for blip in blips {
+            let age = (sweep - blip.turn + 1).truncatingRemainder(dividingBy: 1)
+            let glow = pow(1 - age, 4)
+            let position = point(center, radius * blip.distance, blip.turn * 2 * .pi)
+            context.fill(circle(position, 5 + 9 * CGFloat(glow)), with: .color(.green.opacity(glow * 0.25)))
+            context.fill(circle(position, 3.5), with: .color(.green.opacity(0.1 + glow * 0.9)))
+        }
+    }
+
+    private func core(time: Double) -> some View {
+        let breathe = sin(time * 1.8)
+        return ZStack {
+            Circle()
+                .fill(Color(uiColor: .secondarySystemBackground))
+                .shadow(color: .blue.opacity(0.45 + 0.2 * breathe), radius: 18)
+            Circle()
+                .stroke(
+                    AngularGradient(colors: [.blue, .cyan, .green, .blue], center: .center),
+                    lineWidth: 2.5
+                )
+                .rotationEffect(.degrees((time * 60).truncatingRemainder(dividingBy: 360)))
+            Image(systemName: "desktopcomputer")
+                .font(.system(size: 36, weight: .medium))
+                .foregroundStyle(LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
+        }
+        .frame(width: 84, height: 84)
+        .scaleEffect(1 + 0.035 * CGFloat(breathe))
     }
 }
 
