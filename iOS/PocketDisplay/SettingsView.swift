@@ -6,6 +6,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
+                Section("Appearance") {
+                    Picker("Theme", selection: $store.appearanceMode) {
+                        Text("System").tag("System")
+                        Text("Light").tag("Light")
+                        Text("Dark").tag("Dark")
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 Section("Display") {
                     Picker("Resolution", selection: $store.preferences.resolution) {
                         ForEach(DisplayPreferences.resolutions, id: \.self) { Text($0).tag($0) }
@@ -42,9 +51,11 @@ struct SettingsView: View {
                     Link("PocketDisplay on GitHub", destination: URL(string: "https://github.com/nxaivy/PocketDisplay")!)
                 }
             }
+            .tint(.green)
             .navigationTitle("Settings")
         }
         .navigationViewStyle(.stack)
+        .onChange(of: store.appearanceMode) { _ in store.saveAppearance() }
         .onChange(of: store.preferences.resolution) { _ in store.savePreferences() }
         .onChange(of: store.preferences.maximumFrameRate) { _ in store.savePreferences() }
         .onChange(of: store.preferences.quality) { _ in store.savePreferences() }
