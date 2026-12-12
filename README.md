@@ -1,83 +1,72 @@
-<p>
-  <img width="280" src="images/README_header.png" alt="PocketDisplay" />
-</p>
-
 # PocketDisplay
 
-Use your iPhone as a wireless display and input device for your computer.
+Use your iPhone as a wireless display and input device for a Linux computer.
 
-PocketDisplay is designed around a native Linux desktop application and a native iOS companion app. The computer shares its display over the local Wi-Fi network, while the iPhone can act as an external screen, keyboard, and mouse.
+The project contains a SwiftUI iPhone app and a Python desktop companion. The desktop streams its screen over the local network; the iPhone displays it and can send keyboard text and pointer input.
 
-## Features
+## Current implementation
 
-### Wireless display
+- Local-network discovery using Bonjour / Avahi (`_pocketdisplay._tcp`, TCP port `47832`).
+- Explicit approval prompt on the Linux computer before a phone session starts.
+- Live JPEG screen streaming from an X11 desktop to the iPhone.
+- iPhone keyboard text and pointer movement/click input.
+- Manual IP connection from the iPhone.
+- Multiple phone connections are accepted (each currently starts its own capture process).
 
-- Automatically discovers compatible computers on the local Wi-Fi network.
-- Prompts before connecting; discovery never means automatic connection.
-- Supports portrait and landscape orientations.
-- Configurable display resolution and refresh-rate limit, up to 120 FPS.
-- Adaptive streaming adjusts bitrate to network conditions.
-- Low, Balanced, and High quality presets.
-- Prioritizes low latency and uses hardware encoding when available, with a software fallback where supported.
+## Linux desktop
 
-### Device management
+The first desktop implementation targets **X11 sessions** on Ubuntu, Debian, Fedora, and compatible distributions. Wayland portal capture is not implemented yet.
 
-- Supports multiple iPhones connected to one computer at the same time.
-- Each iPhone has independent display and input settings.
-- Previously paired computers remain in a Saved Computers list, including while offline.
-- Offline computers are shown as unavailable and cannot be connected to.
-- Computer names can be customized.
-- Manual IP-address connection is available as a fallback to automatic discovery.
-- The desktop app can optionally require a password before a device connects.
-- Users can disconnect from either the computer or the iPhone.
+### Requirements
 
-### Input and audio
+- Python 3 with Tkinter
+- FFmpeg
+- xdotool
+- Avahi tools and a running Avahi daemon
 
-- Use the iPhone as a keyboard, mouse, or both at once.
-- Audio from the computer can be streamed to one selected iPhone at a time.
-- The user can choose which connected iPhone receives audio.
+On Debian / Ubuntu:
 
-### Notifications
+```sh
+sudo apt install python3-tk ffmpeg xdotool avahi-utils avahi-daemon
+sudo systemctl enable --now avahi-daemon
+```
 
-- The Linux desktop app shows a notification when an iPhone connects.
-- When the iOS app moves into the background during an active connection, it displays a Live Activity with the connected computer and connection status.
-- The Live Activity provides a disconnect action and ends when the connection is terminated.
+On Fedora:
 
-## Platform support
+```sh
+sudo dnf install python3-tkinter ffmpeg xdotool avahi-tools avahi
+sudo systemctl enable --now avahi-daemon
+```
 
-### Desktop
+Run the desktop app:
 
-- Ubuntu
-- Fedora
-- Debian
-- Other Linux distributions with the required dependencies
+```sh
+python3 linux/pocketdisplay.py
+```
 
-If required dependencies are missing, the app asks before downloading or installing them. Nothing is installed without the user's permission.
+The app checks for runtime dependencies and asks before attempting installation. Nothing is installed without approval. Keep the app open while connected. If discovery does not work, confirm both devices are on the same Wi-Fi network and use the computer's LAN IP in the iPhone app.
 
-PocketDisplay does not need to launch automatically at system startup; startup launch is not enabled by default.
+## iPhone
 
-### iPhone
+Open `iOS/PocketDisplay.xcodeproj` in Xcode, build for iOS, and sign the app with your Apple development team. The bundle identifier is `com.nxaivy.pockedisplay`.
 
-The companion app is built with SwiftUI and is distributed as an IPA.
+The iOS app includes automatic discovery, saved computers, manual IP entry, display preferences, light/dark appearance, a live display view, and a keyboard text-entry sheet.
 
-### Future platforms
+## Current limitations
 
-macOS and Windows support are planned.
+This is an early functional MVP, not a production remote-display system:
 
-## Connection and privacy
+- Linux screen capture currently supports X11 only; Wayland capture is not implemented.
+- Video uses base64-encoded JPEG frames over newline-delimited JSON. This is bandwidth- and CPU-heavy.
+- Resolution and quality settings are only partially applied; adaptive bitrate and hardware video encoding are not implemented.
+- Audio streaming, desktop notifications, Live Activities, and password pairing are not implemented.
+- Transport encryption and certificate authentication are not implemented. Use only on a trusted private LAN; never expose port `47832` to the public internet or send sensitive input through it.
+- The desktop app does not launch automatically at startup.
 
-- Devices are discovered on the local Wi-Fi network.
-- Connections are encrypted.
-- A computer may optionally require a connection password.
-- Discovery and connection approval are separate: users must approve a connection request.
-- PocketDisplay is designed for local device-to-device use.
+## Protocol
 
-## Bluetooth
-
-Bluetooth display sharing is not part of the current feature scope.
+See [docs/transport-protocol.md](docs/transport-protocol.md). Both apps must keep the service name, port, JSON message names, and frame format in sync.
 
 ## License
 
-PocketDisplay is licensed under the [MIT License](LICENSE).
-
-The MIT License permits personal and commercial use, modification, and redistribution, provided that the required copyright and license notice is retained.
+MIT. See [LICENSE](LICENSE).
