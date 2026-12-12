@@ -53,6 +53,27 @@ def get_lan_ip():
         sock.close()
 
 
+def get_usb_tether_info():
+    """Return the IPv4 address of an iPhone USB-tethered ipheth interface."""
+    if not shutil.which("ip"):
+        return None
+    try:
+        for interface in os.listdir("/sys/class/net"):
+            driver_path = f"/sys/class/net/{interface}/device/driver"
+            if os.path.basename(os.path.realpath(driver_path)) != "ipheth":
+                continue
+            output = subprocess.check_output(
+                ["ip", "-o", "-4", "addr", "show", "dev", interface],
+                text=True, timeout=2
+            )
+            for field in output.split():
+                if "/" in field and field.count(".") == 3:
+                    return interface, field.split("/", 1)[0]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 @dataclass
 class PendingClient:
     address: str
@@ -278,10 +299,22 @@ class PocketDisplayWindow:
         ttk.Label(outer, textvariable=self.status_var).pack(anchor="w", pady=(4, 4))
         self.address_var = tk.StringVar(value=f"Local address: {get_lan_ip()}")
         ttk.Label(outer, textvariable=self.address_var, foreground="#777").pack(anchor="w")
+        self.usb_var = tk.StringVar(value="USB connection: checking…")
+        ttk.Label(outer, textvariable=self.usb_var, foreground="#269b70").pack(anchor="w", pady=(4, 0))
+        self._refresh_usb_status()
         self.start_button = ttk.Button(outer, text="Start sharing", command=self.start)
         self.start_button.pack(fill="x", pady=(20, 8))
         ttk.Label(outer, text="Keep this window open while using PocketDisplay.",
                   foreground="#777", wraplength=360).pack(anchor="w")
+
+    def _refresh_usb_status(self):
+        tether = get_usb_tether_info()
+        if tether:
+            interface, address = tether
+            self.usb_var.set(f"USB tether detected · {interface} · {address}")
+        else:
+            self.usb_var.set("USB: connect iPhone + enable Personal Hotspot")
+        self.root.after(2000, self._refresh_usb_status)
 
     def start(self):
         missing = missing_dependencies()
