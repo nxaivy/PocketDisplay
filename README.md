@@ -11,6 +11,7 @@ The project contains a SwiftUI iPhone app and a Python desktop companion. The de
 - Live JPEG screen streaming from an X11 desktop to the iPhone.
 - iPhone keyboard text and pointer movement/click input.
 - Manual IP connection from the iPhone.
+- USB tethered networking through the Linux `ipheth` interface, alongside Wi-Fi.
 - Multiple phone connections are accepted (each currently starts its own capture process).
 
 ## Linux desktop — easy installation
@@ -35,20 +36,33 @@ The first desktop implementation targets **X11 sessions** on Ubuntu, Debian, Fed
 - FFmpeg
 - xdotool
 - Avahi tools and a running Avahi daemon
+- For USB: the Linux `ipheth` kernel driver, `usbmuxd`, and libimobiledevice utilities
 
 On Debian / Ubuntu:
 
 ```sh
-sudo apt install python3-tk ffmpeg xdotool avahi-utils avahi-daemon
+sudo apt install python3-tk ffmpeg xdotool avahi-utils avahi-daemon usbmuxd libimobiledevice-utils
 sudo systemctl enable --now avahi-daemon
 ```
 
 On Fedora:
 
 ```sh
-sudo dnf install python3-tkinter ffmpeg xdotool avahi-tools avahi
+sudo dnf install python3-tkinter ffmpeg xdotool avahi-tools avahi usbmuxd libimobiledevice
 sudo systemctl enable --now avahi-daemon
 ```
+
+### USB connection
+
+PocketDisplay can use the iPhone's USB-tethered network connection, so the screen stream travels over the cable instead of Wi-Fi. This is USB networking (not a raw USB display protocol).
+
+1. Connect the iPhone to the Linux computer with a data-capable cable and unlock it.
+2. On the iPhone, enable **Settings → Personal Hotspot → Allow Others to Join**.
+3. Accept **Trust This Computer** if iOS asks.
+4. Keep PocketDisplay running. It listens on all network interfaces and continues to advertise its Bonjour service; the iPhone app's normal computer discovery can use the USB network when available.
+5. The Linux window shows the USB interface and its address when the `ipheth` link is detected. If automatic discovery does not show the computer, use that address in the iPhone app's manual connection screen.
+
+The Linux kernel's `ipheth` driver provides the USB network interface; `usbmuxd` and libimobiledevice provide iPhone pairing support. USB tethering must be enabled on the phone. Wi-Fi remains available as a fallback. [Linux iPhone tethering notes](https://wiki.archlinux.org/title/IPhone_tethering).
 
 Run the desktop app:
 
@@ -56,7 +70,7 @@ Run the desktop app:
 python3 linux/pocketdisplay.py
 ```
 
-The app checks for runtime dependencies and asks before attempting installation. Nothing is installed without approval. Keep the app open while connected. If discovery does not work, confirm both devices are on the same Wi-Fi network and use the computer's LAN IP in the iPhone app.
+The app checks for runtime dependencies and asks before attempting installation. Nothing is installed without approval. Keep the app open while connected. If discovery does not work, use the displayed LAN IP or USB tether IP in the iPhone app's manual connection screen.
 
 ## iPhone
 
