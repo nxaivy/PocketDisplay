@@ -124,13 +124,13 @@ class PocketDisplayServer:
                 return
             try:
                 reader, writer = await asyncio.open_connection("127.0.0.1", USB_PORT)
-                self.events.put(("connected", "iPhone over USB"))
                 try:
                     connected = await self._send_session(reader, writer, "iPhone over USB")
                 finally:
                     writer.close()
                     await writer.wait_closed()
                 if connected:
+                    self.events.put(("connected", "iPhone over USB"))
                     self.events.put(("disconnected", "iPhone over USB"))
                     return
             except (ConnectionError, OSError, asyncio.TimeoutError):
