@@ -495,6 +495,14 @@ class PocketDisplayWindow:
     def connect_usb(self):
         if not self.server:
             self.server = PocketDisplayServer(self.name_var.get().strip() or self.name, self.events)
+            self.server.display_mode = self.display_mode_var.get()
+            if self.server.display_mode == "Secondary display":
+                try:
+                    self.server.enable_secondary_display()
+                except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                    messagebox.showerror("Secondary display unavailable", str(error))
+                    self.server = None
+                    return
         self.server.start_usb()
         self.status_var.set("Starting USB bridge…")
 
