@@ -168,7 +168,7 @@ struct ManualConnectionView: View {
                         .keyboardType(.numberPad)
                 }
                 Section {
-                    Text("Use the address shown in the PocketDisplay desktop app. Manual connections use the same encrypted connection as discovered computers.")
+                    Text("Use the address shown in the PocketDisplay desktop app. The desktop app must be running and listening on this port.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
