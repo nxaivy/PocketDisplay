@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 PORT = 47832
+USB_PORT = 47833
 SERVICE = "_pocketdisplay._tcp"
 APP_NAME = "PocketDisplay"
 
@@ -71,6 +72,8 @@ class PocketDisplayServer:
         self.stopping = threading.Event()
         self.pending = {}
         self.clients = set()
+        self.usb_proxy = None
+        self.usb_thread = None
 
     def start(self):
         self.thread = threading.Thread(target=self._thread_main, daemon=True)
@@ -78,6 +81,49 @@ class PocketDisplayServer:
 
     def _thread_main(self):
         asyncio.run(self._serve())
+
+    def start_usb(self):
+        if not shutil.which("iproxy"):
+            self.events.put(("error", "USB support needs iproxy. Reopen the installer to add usbmuxd/libusbmuxd tools."))
+            return
+        if self.usb_thread and self.usb_thread.is_alive():
+            return
+        self.usb_thread = threading.Thread(target=self._usb_thread_main, daemon=True)
+        self.usb_thread.start()
+
+    def _usb_thread_main(self):
+        try:
+            self.usb_proxy = subprocess.Popen(
+                ["iproxy", str(USB_PORT), str(USB_PORT)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            asyncio.run(self._usb_connect())
+        except OSError as error:
+            self.events.put(("error", f"Could not start USB bridge: {error}"))
+        finally:
+            if self.usb_proxy:
+                self.usb_proxy.terminate()
+                self.usb_proxy = None
+
+    async def _usb_connect(self):
+        self.events.put(("status", "Waiting for iPhone USB connection…"))
+        deadline = asyncio.get_running_loop().time() + 30
+        while asyncio.get_running_loop().time() < deadline:
+            if self.stopping.is_set():
+                return
+            try:
+                reader, writer = await asyncio.open_connection("127.0.0.1", USB_PORT)
+                self.events.put(("connected", "iPhone over USB"))
+                try:
+                    await self._send_session(reader, writer, "iPhone over USB")
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+                self.events.put(("disconnected", "iPhone over USB"))
+                return
+            except (ConnectionError, OSError):
+                await asyncio.sleep(0.5)
+        self.events.put(("error", "No iPhone app listener found. Open PocketDisplay's USB screen, then try again."))
 
     async def _serve(self):
         self.loop = asyncio.get_running_loop()
@@ -249,6 +295,8 @@ class PocketDisplayServer:
             self.loop.call_soon_threadsafe(self.server.close)
         if self.publisher:
             self.publisher.terminate()
+        if self.usb_proxy:
+            self.usb_proxy.terminate()
 
 
 class PocketDisplayWindow:
@@ -280,6 +328,8 @@ class PocketDisplayWindow:
         ttk.Label(outer, textvariable=self.address_var, foreground="#777").pack(anchor="w")
         self.start_button = ttk.Button(outer, text="Start sharing", command=self.start)
         self.start_button.pack(fill="x", pady=(20, 8))
+        self.usb_button = ttk.Button(outer, text="Connect iPhone by USB", command=self.connect_usb)
+        self.usb_button.pack(fill="x", pady=(0, 8))
         ttk.Label(outer, text="Keep this window open while using PocketDisplay.",
                   foreground="#777", wraplength=360).pack(anchor="w")
 
@@ -319,6 +369,12 @@ class PocketDisplayWindow:
         self.server.start()
         self.start_button.configure(state="disabled")
         self.status_var.set("Starting…")
+
+    def connect_usb(self):
+        if not self.server:
+            self.server = PocketDisplayServer(self.name_var.get().strip() or self.name, self.events)
+        self.server.start_usb()
+        self.status_var.set("Starting USB bridge…")
 
     def _poll_events(self):
         try:
