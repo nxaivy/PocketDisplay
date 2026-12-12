@@ -5,7 +5,9 @@
     <key>CFBundleDisplayName</key>
     <string>PocketDisplay</string>
     <key>CFBundleIdentifier</key>
-    <string>net.pocketdisplay.ios</string>
+    <string>com.nxaivy.pockedisplay</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
