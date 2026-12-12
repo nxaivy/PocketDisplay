@@ -95,14 +95,20 @@ class PocketDisplayServer:
         try:
             self.usb_proxy = subprocess.Popen(
                 ["iproxy", str(USB_PORT), str(USB_PORT)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
             )
             asyncio.run(self._usb_connect())
         except OSError as error:
             self.events.put(("error", f"Could not start USB bridge: {error}"))
         finally:
             if self.usb_proxy:
-                self.usb_proxy.terminate()
+                if self.usb_proxy.poll() is None:
+                    self.usb_proxy.terminate()
+                try:
+                    self.usb_proxy.communicate(timeout=1)
+                except subprocess.TimeoutExpired:
+                    self.usb_proxy.kill()
+                    self.usb_proxy.communicate()
                 self.usb_proxy = None
 
     async def _usb_connect(self):
@@ -110,6 +116,11 @@ class PocketDisplayServer:
         deadline = asyncio.get_running_loop().time() + 30
         while asyncio.get_running_loop().time() < deadline:
             if self.stopping.is_set():
+                return
+            if self.usb_proxy and self.usb_proxy.poll() is not None:
+                details = (self.usb_proxy.stdout.read() if self.usb_proxy.stdout else "").strip()
+                suffix = f" Details: {details}" if details else ""
+                self.events.put(("error", f"iproxy stopped (exit {self.usb_proxy.returncode}). Check that the iPhone is connected, unlocked, and trusted by this computer.{suffix}"))
                 return
             try:
                 reader, writer = await asyncio.open_connection("127.0.0.1", USB_PORT)
