@@ -41,7 +41,7 @@ def detect_package_manager():
 
 def package_command(manager):
     packages = {
-        "apt": ["apt-get", "install", "-y", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon", "usbmuxd", "libusbmuxd-utils"],
+        "apt": ["apt-get", "install", "-y", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon", "usbmuxd", "libusbmuxd-tools"],
         "dnf": ["dnf", "install", "-y", "python3-tkinter", "ffmpeg", "xdotool", "avahi-tools", "avahi", "usbmuxd", "libusbmuxd"],
         "pacman": ["pacman", "-S", "--needed", "--noconfirm", "tk", "ffmpeg", "xdotool", "avahi", "usbmuxd", "libusbmuxd"],
         "zypper": ["zypper", "--non-interactive", "install", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi", "usbmuxd", "libusbmuxd-tools"],
