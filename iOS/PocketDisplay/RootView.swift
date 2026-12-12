@@ -17,7 +17,7 @@ struct RootView: View {
                 .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
                 .tag(1)
         }
-        .tint(.green)
+        .tint(.blue)
         .preferredColorScheme(store.preferredColorScheme)
         .onAppear { discovery.start() }
         .onDisappear { discovery.stop() }
@@ -138,7 +138,7 @@ private struct DiscoveryAnimation: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.green.opacity(0.12), lineWidth: 1)
+                .stroke(Color.blue.opacity(0.12), lineWidth: 1)
                 .frame(width: 154, height: 154)
             Circle()
                 .stroke(Color.green.opacity(0.18), lineWidth: 1)
@@ -146,7 +146,7 @@ private struct DiscoveryAnimation: View {
             Circle()
                 .trim(from: 0.02, to: 0.27)
                 .stroke(
-                    AngularGradient(colors: [.green.opacity(0.05), .green, .mint], center: .center),
+                    AngularGradient(colors: [.blue.opacity(0.05), .blue, .cyan], center: .center),
                     style: StrokeStyle(lineWidth: 3, lineCap: .round)
                 )
                 .frame(width: 154, height: 154)
@@ -157,14 +157,14 @@ private struct DiscoveryAnimation: View {
                 .scaleEffect(animate ? 1.18 : 0.82)
             Image(systemName: "desktopcomputer")
                 .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(.green)
+                .foregroundStyle(.blue)
             Circle()
-                .fill(Color.mint)
+                .fill(Color.cyan)
                 .frame(width: 8, height: 8)
                 .offset(y: -77)
                 .rotationEffect(.degrees(animate ? 360 : 0))
             Circle()
-                .fill(Color.green.opacity(0.7))
+                .fill(Color.blue.opacity(0.7))
                 .frame(width: 6, height: 6)
                 .offset(x: 56, y: 0)
                 .rotationEffect(.degrees(animate ? -360 : 0))
@@ -232,7 +232,7 @@ struct ManualConnectionView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .tint(.green)
+            .tint(.blue)
             .navigationTitle("Add computer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
