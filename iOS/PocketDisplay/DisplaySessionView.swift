@@ -51,6 +51,14 @@ struct DisplaySessionView: View {
                             .padding(.horizontal, 32)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let width = max(UIScreen.main.bounds.width, 1)
+                            let height = max(UIScreen.main.bounds.height, 1)
+                            session.sendPointer(x: min(max(value.location.x / width, 0), 1),
+                                                y: min(max(value.location.y / height, 0), 1))
+                        })
                 }
                 HStack(spacing: 18) {
                     if store.preferences.keyboardEnabled {
