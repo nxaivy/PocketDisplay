@@ -10,7 +10,8 @@ The project contains a SwiftUI iPhone app and a Python desktop companion. The de
 - Explicit approval prompt on the Linux computer before a phone session starts.
 - Live JPEG screen streaming from an X11 desktop to the iPhone.
 - iPhone keyboard text and pointer movement/click input.
-- Manual IP connection from the iPhone.\n- Direct USB display transport through Apple usbmuxd (no hotspot, Wi-Fi, or mobile data): the iPhone app listens on TCP port `47833`; Linux uses `iproxy` to forward the cable connection.
+- Manual IP connection from the iPhone.
+- Direct USB display transport through Apple usbmuxd (no hotspot, Wi-Fi, or mobile data): the iPhone app listens on TCP port `47833`; Linux uses `iproxy` to forward the cable connection.
 - Multiple phone connections are accepted (each currently starts its own capture process).
 
 ## Linux desktop — easy installation
@@ -39,7 +40,7 @@ The first desktop implementation targets **X11 sessions** on Ubuntu, Debian, Fed
 On Debian / Ubuntu:
 
 ```sh
-sudo apt install python3-tk ffmpeg xdotool avahi-utils avahi-daemon
+sudo apt install python3-tk ffmpeg xdotool avahi-utils avahi-daemon usbmuxd libusbmuxd-tools
 sudo systemctl enable --now avahi-daemon
 ```
 

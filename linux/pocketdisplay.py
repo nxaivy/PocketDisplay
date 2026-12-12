@@ -25,7 +25,7 @@ APP_NAME = "PocketDisplay"
 
 def package_manager():
     if shutil.which("apt-get"):
-        return ["pkexec", "apt-get", "install", "-y", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon", "usbmuxd", "libusbmuxd-utils"]
+        return ["pkexec", "apt-get", "install", "-y", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon", "usbmuxd", "libusbmuxd-tools"]
     if shutil.which("dnf"):
         return ["pkexec", "dnf", "install", "-y", "ffmpeg", "xdotool", "avahi-tools", "avahi", "usbmuxd", "libusbmuxd"]
     if shutil.which("pacman"):
