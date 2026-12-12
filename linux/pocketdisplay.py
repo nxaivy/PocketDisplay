@@ -142,7 +142,7 @@ class PocketDisplayServer:
                     writer.close()
                     await writer.wait_closed()
                 if connected:
-                    self.events.put(("disconnected", "iPhone over USB"))
+                    self.events.put(("status", "USB disconnected · ready to retry"))
                     return
             except (ConnectionError, OSError, asyncio.TimeoutError):
                 pass
