@@ -20,6 +20,10 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: Prepare shared app icon
+        run: |
+          sips -z 1024 1024 images/App_Icon.png --out iOS/PocketDisplay/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
       - name: Build app
         run: |
           xcodebuild \

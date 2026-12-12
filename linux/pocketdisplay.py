@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import os
 import queue
@@ -96,14 +95,20 @@ class PocketDisplayServer:
         try:
             self.usb_proxy = subprocess.Popen(
                 ["iproxy", str(USB_PORT), str(USB_PORT)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
             )
             asyncio.run(self._usb_connect())
         except OSError as error:
             self.events.put(("error", f"Could not start USB bridge: {error}"))
         finally:
             if self.usb_proxy:
-                self.usb_proxy.terminate()
+                if self.usb_proxy.poll() is None:
+                    self.usb_proxy.terminate()
+                try:
+                    self.usb_proxy.communicate(timeout=1)
+                except subprocess.TimeoutExpired:
+                    self.usb_proxy.kill()
+                    self.usb_proxy.communicate()
                 self.usb_proxy = None
 
     async def _usb_connect(self):
@@ -112,18 +117,24 @@ class PocketDisplayServer:
         while asyncio.get_running_loop().time() < deadline:
             if self.stopping.is_set():
                 return
+            if self.usb_proxy and self.usb_proxy.poll() is not None:
+                details = (self.usb_proxy.stdout.read() if self.usb_proxy.stdout else "").strip()
+                suffix = f" Details: {details}" if details else ""
+                self.events.put(("error", f"iproxy stopped (exit {self.usb_proxy.returncode}). Check that the iPhone is connected, unlocked, and trusted by this computer.{suffix}"))
+                return
             try:
                 reader, writer = await asyncio.open_connection("127.0.0.1", USB_PORT)
-                self.events.put(("connected", "iPhone over USB"))
                 try:
-                    await self._send_session(reader, writer, "iPhone over USB")
+                    connected = await self._send_session(reader, writer, "iPhone over USB")
                 finally:
                     writer.close()
                     await writer.wait_closed()
-                self.events.put(("disconnected", "iPhone over USB"))
-                return
-            except (ConnectionError, OSError):
-                await asyncio.sleep(0.5)
+                if connected:
+                    self.events.put(("disconnected", "iPhone over USB"))
+                    return
+            except (ConnectionError, OSError, asyncio.TimeoutError):
+                pass
+            await asyncio.sleep(0.5)
         self.events.put(("error", "No iPhone app listener found. Open PocketDisplay's USB screen, then try again."))
 
     async def _serve(self):
@@ -165,29 +176,44 @@ class PocketDisplayServer:
                 pass
             self.events.put(("disconnected", address))
 
-    async def _send_session(self, reader, writer, address):
-        hello = await asyncio.wait_for(reader.readline(), timeout=15)
+    async def _run_xdotool(self, *arguments, timeout=3):
+        process = await asyncio.create_subprocess_exec(
+            "xdotool", *arguments,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL
+        )
         try:
+            await asyncio.wait_for(process.wait(), timeout=timeout)
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+
+    async def _send_session(self, reader, writer, address):
+        try:
+            hello = await asyncio.wait_for(reader.readline(), timeout=4)
             prefs = json.loads(hello.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            return
+        except (ValueError, UnicodeDecodeError, asyncio.TimeoutError):
+            return False
         if prefs.get("type") != "hello":
-            return
+            return False
+        if address == "iPhone over USB":
+            self.events.put(("connected", address))
 
         display = os.environ.get("DISPLAY")
         if not display:
             await self._send_json(writer, {"type": "error", "message": "No X11 display found."})
-            return
+            return False
 
         size = self._screen_size()
-        fps = max(1, min(int(prefs.get("maximumFrameRate", 30)), 60))
+        fps = max(1, min(int(prefs.get("maximumFrameRate", 30)), 30))
         resolution = prefs.get("resolution", "Auto")
         target = self._target_size(resolution, size)
+        quality = {"Low": 12, "Balanced": 8, "High": 5}.get(prefs.get("quality", "Balanced"), 8)
         command = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
             "-f", "x11grab", "-framerate", str(fps), "-video_size", f"{size[0]}x{size[1]}",
-            "-i", display, "-vf", f"scale={target[0]}:{target[1]}:force_original_aspect_ratio=decrease",
-            "-q:v", "7", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
+            "-i", display, "-vf", f"fps={fps},scale={target[0]}:{target[1]}:force_original_aspect_ratio=decrease",
+            "-q:v", str(quality), "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
         ]
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
@@ -207,8 +233,7 @@ class PocketDisplayServer:
                 kind = message.get("type")
                 if kind == "text" and prefs.get("keyboardEnabled", True):
                     text = str(message.get("text", ""))[:2000]
-                    subprocess.run(["xdotool", "type", "--clearmodifiers", "--", text],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                    await self._run_xdotool("type", "--clearmodifiers", "--", text, timeout=5)
                 elif kind == "pointer" and prefs.get("mouseEnabled", True):
                     try:
                         x = max(0.0, min(1.0, float(message.get("x", 0))))
@@ -216,13 +241,11 @@ class PocketDisplayServer:
                     except (TypeError, ValueError):
                         continue
                     px, py = int(x * (size[0] - 1)), int(y * (size[1] - 1))
-                    subprocess.run(["xdotool", "mousemove", str(px), str(py)],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                    await self._run_xdotool("mousemove", str(px), str(py))
                     button = message.get("button")
                     if button in ("left", "right", "middle"):
                         number = {"left": "1", "middle": "2", "right": "3"}[button]
-                        subprocess.run(["xdotool", "click", number],
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                        await self._run_xdotool("click", number)
         finally:
             frame_task.cancel()
             process.terminate()
@@ -230,6 +253,7 @@ class PocketDisplayServer:
                 await asyncio.wait_for(process.wait(), timeout=2)
             except asyncio.TimeoutError:
                 process.kill()
+        return True
 
     async def _stream_frames(self, process, writer):
         buffer = bytearray()
@@ -251,10 +275,11 @@ class PocketDisplayServer:
                     break
                 jpeg = bytes(buffer[start:end + 2])
                 del buffer[:end + 2]
-                encoded = base64.b64encode(jpeg).decode("ascii")
-                packet = json.dumps({"type": "frame", "jpeg": encoded}, separators=(",", ":")).encode() + b"\n"
+                # Drop stale frames rather than queueing latency when the phone is slower.
+                if writer.transport.get_write_buffer_size() > 512 * 1024:
+                    continue
                 try:
-                    writer.write(packet)
+                    writer.write(len(jpeg).to_bytes(4, "big") + jpeg)
                     await writer.drain()
                 except (ConnectionError, asyncio.CancelledError):
                     return
@@ -281,7 +306,9 @@ class PocketDisplayServer:
             "1920 × 1080": (1920, 1080), "2560 × 1440": (2560, 1440)
         }
         if resolution == "Auto" or resolution not in mapping:
-            return source
+            width, height = source
+            scale = min(1.0, 1280 / max(width, 1), 720 / max(height, 1))
+            return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
         return mapping[resolution]
 
     def approve(self, key, allowed):
@@ -306,6 +333,14 @@ class PocketDisplayWindow:
         self.root.title("PocketDisplay")
         self.root.geometry("430x330")
         self.root.minsize(390, 300)
+        icon_path = os.path.expanduser("~/.local/share/icons/hicolor/256x256/apps/pocketdisplay.png")
+        self.icon_image = None
+        if os.path.isfile(icon_path):
+            try:
+                self.icon_image = tk.PhotoImage(file=icon_path)
+                self.root.iconphoto(True, self.icon_image)
+            except tk.TclError:
+                self.icon_image = None
         self.events = queue.Queue()
         self.server: Optional[PocketDisplayServer] = None
         self.pending_dialogs = {}

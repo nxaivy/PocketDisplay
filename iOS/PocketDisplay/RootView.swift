@@ -389,5 +389,13 @@ private struct USBDisplayView: View {
         .sheet(isPresented: $showingKeyboard) {
             KeyboardInputView { usb.sendText($0) }.presentationDetents([.medium, .large])
         }
+        .alert("USB listener failed", isPresented: Binding(
+            get: { usb.errorMessage != nil },
+            set: { if !$0 { usb.clearError() } }
+        )) {
+            Button("OK") { usb.clearError() }
+        } message: {
+            Text(usb.errorMessage ?? "Unknown error")
+        }
     }
 }
