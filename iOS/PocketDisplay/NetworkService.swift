@@ -192,7 +192,7 @@ final class USBDisplayListener: ObservableObject {
                     if case .failed(let error) = state {
                         self?.errorMessage = error.localizedDescription
                     } else if case .waiting(let error) = state {
-                        self?.errorMessage = "USB listener is waiting: \\(error.localizedDescription)"
+                        self?.errorMessage = "USB listener is waiting: \(error.localizedDescription)"
                     }
                 }
             }
