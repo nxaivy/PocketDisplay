@@ -252,6 +252,8 @@ final class USBDisplayListener: ObservableObject {
         send(WireMessage(type: "pointer", x: x, y: y, button: button))
     }
 
+    func clearError() { errorMessage = nil }
+
     func stop() {
         connection?.cancel()
         listener?.cancel()
