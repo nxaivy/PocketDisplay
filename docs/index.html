@@ -10,6 +10,9 @@
   <meta property="og:type" content="website">
   <title>PocketDisplay — Your iPhone, another screen.</title>
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/nxaivy/PocketDisplay/main/images/App_Icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root{color-scheme:dark;--bg:#101112;--panel:#17191b;--panel2:#1d2022;--text:#f4f5f4;--muted:#a2a7a5;--line:#2b302f;--mint:#b9f3d2;--mint2:#80d9ac;--max:1120px}
     *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.012em}a{color:inherit;text-decoration:none}button{font:inherit}.wrap{width:min(var(--max),calc(100% - 44px));margin:auto}
@@ -20,6 +23,46 @@
     .faq{max-width:800px}.faq details{border-top:1px solid var(--line);padding:19px 0}.faq summary{cursor:pointer;font-weight:620;list-style:none}.faq summary:after{content:"+";float:right;color:var(--mint);font-size:20px}.faq details[open] summary:after{content:"−"}.faq p{color:var(--muted);font-size:14px;max-width:720px}.cta{border:1px solid #3b4a41;border-radius:22px;padding:45px;background:radial-gradient(ellipse at 90% 0%,#31513c55,transparent 55%),var(--panel);display:flex;align-items:center;justify-content:space-between;gap:24px}.cta h2{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.06em;margin:0 0 10px}.cta p{margin:0;color:var(--muted);font-size:14px}.footer{border-top:1px solid var(--line);padding:28px 0 40px;color:#858e88;font-size:12px}.footrow{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}.footerlinks{display:flex;gap:20px}
     @media(max-width:800px){.hero{grid-template-columns:1fr;padding:75px 0 65px;gap:15px}.visual{min-height:0}.grid{grid-template-columns:1fr 1fr}.navlinks{gap:16px}.phone{right:8px}.trustrow{justify-content:center}.trustrow span{min-width:42%;text-align:center}}
     @media(max-width:560px){.wrap{width:min(100% - 32px,var(--max))}.nav{height:66px}.navlinks{display:none;position:absolute;top:65px;left:0;right:0;background:#151817;padding:18px 22px 22px;border-bottom:1px solid var(--line);flex-direction:column;align-items:flex-start;z-index:4}.navlinks.open{display:flex}.navlinks .navcta{display:inline-flex}.menu{display:block}.hero{padding-top:60px}.hero h1{font-size:53px}.lead{font-size:16px}.visual{min-height:0}.laptop{max-width:370px}.screen{height:205px;grid-template-columns:1fr 85px}.phone{width:112px;height:220px;right:-1px;bottom:0}.grid,.split,.pricing,.steps{grid-template-columns:1fr}section{padding:68px 0}.card{min-height:auto}.cta{padding:28px;align-items:flex-start;flex-direction:column}.trustrow span{min-width:100%}.footerlinks{flex-wrap:wrap}}
+    /* Clean, neutral visual system */
+    :root{color-scheme:light;--bg:#f7f8f8;--panel:#ffffff;--panel2:#f0f2f2;--text:#202625;--muted:#68716f;--line:#e1e5e3;--mint:#286b55;--mint2:#397e67}
+    body{background:var(--bg);color:var(--text);font-family:"Red Hat Display",sans-serif;letter-spacing:0}
+    .nav{border-bottom:1px solid var(--line)}
+    .brand{font-weight:700;letter-spacing:-.025em}
+    .navlinks{color:#4f5956}
+    .navlinks a:hover,.footer a:hover{color:var(--mint)}
+    .navcta,.button{border-radius:6px;padding:10px 16px;font-weight:600;transition:background .18s,border-color .18s}
+    .navcta,.button.primary{background:#286b55;color:#fff}
+    .navcta:hover,.button.primary:hover{background:#205842;transform:none}
+    .button.secondary{border:1px solid #cbd3cf;color:#303a36}
+    .button.secondary:hover{background:#edf1ef}
+    .eyebrow,.kicker{color:var(--mint);letter-spacing:.06em}
+    .dot{background:var(--mint);box-shadow:none}
+    .hero h1{letter-spacing:-.045em;font-weight:700}
+    .hero h1 span{color:var(--mint)}
+    .lead,.sectionhead p,.card p,.feature p,.pricecard p,.pricecard li,.faq p,.cta p{color:var(--muted)}
+    .fine{color:#78817e}
+    .trust{border-color:var(--line)}
+    .trustrow{color:#68716f}
+    .trustrow strong{color:#303a36}
+    .card,.feature,.pricecard{background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #17231c08}
+    .card .icon{border:1px solid var(--line);border-radius:7px;color:var(--mint);background:#f5f8f6}
+    .feature h3{letter-spacing:-.025em}
+    .tag{border:1px solid #d4e1da;border-radius:4px;color:var(--mint);background:#f4f8f5}
+    .terminal{background:#f0f3f1;border:1px solid #dce3df;border-radius:6px;color:#26332d}
+    .terminal .muted{color:#718078}
+    .copy{border:1px solid #cbd8d0;background:#fff;color:#286b55;border-radius:4px}
+    .step{border-color:var(--line);color:var(--muted)}
+    .step b{color:#303a36}
+    .pricecard.featured{border-color:#cbded3;background:#f1f6f2}
+    .price{letter-spacing:-.04em}
+    .note{border-left:2px solid var(--mint);background:#eef4f0;color:#58645e}
+    .faq details{border-color:var(--line)}
+    .faq summary:after{color:var(--mint)}
+    .cta{border:1px solid var(--line);border-radius:8px;background:#eef3ef}
+    .cta h2{letter-spacing:-.04em}
+    .footer{border-color:var(--line);color:#78817e}
+    .menu{color:var(--text)}
+    @media(max-width:560px){.navlinks{background:#fff;border-color:var(--line)}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
   </style>
 </head>
