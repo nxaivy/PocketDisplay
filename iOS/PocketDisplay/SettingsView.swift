@@ -13,6 +13,7 @@ struct SettingsView: View {
                         Text("Dark").tag("Dark")
                     }
                     .pickerStyle(.segmented)
+                    .tint(.blue)
                 }
 
                 Section("Display") {
@@ -31,6 +32,7 @@ struct SettingsView: View {
 
                 Section("Audio") {
                     Toggle("Receive computer audio", isOn: $store.preferences.audioEnabled)
+                        .tint(.green)
                     Text("Only one connected iPhone can receive audio from a computer at a time. Choose the receiving device in the desktop app.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -38,7 +40,9 @@ struct SettingsView: View {
 
                 Section("Input") {
                     Toggle("Keyboard", isOn: $store.preferences.keyboardEnabled)
+                        .tint(.green)
                     Toggle("Mouse and trackpad", isOn: $store.preferences.mouseEnabled)
+                        .tint(.green)
                 }
 
                 Section("About") {
@@ -49,12 +53,14 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Link("PocketDisplay on GitHub", destination: URL(string: "https://github.com/nxaivy/PocketDisplay")!)
+                        .tint(.blue)
                 }
             }
-            .tint(.green)
+            .tint(.blue)
             .navigationTitle("Settings")
         }
         .navigationViewStyle(.stack)
+        .preferredColorScheme(store.preferredColorScheme)
         .onChange(of: store.appearanceMode) { _ in store.saveAppearance() }
         .onChange(of: store.preferences.resolution) { _ in store.savePreferences() }
         .onChange(of: store.preferences.maximumFrameRate) { _ in store.savePreferences() }
