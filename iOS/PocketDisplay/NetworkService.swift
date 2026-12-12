@@ -206,7 +206,13 @@ final class USBDisplayListener: ObservableObject {
                 self?.isConnected = (state == .ready)
             }
             if state == .ready { self?.sendHello() }
-            if case .failed = state { self?.connection = nil }
+            if case .failed(let error) = state {
+                DispatchQueue.main.async {
+                    self?.isConnected = false
+                    self?.errorMessage = error.localizedDescription
+                }
+                self?.connection = nil
+            }
         }
         connection.start(queue: queue)
         receive()
