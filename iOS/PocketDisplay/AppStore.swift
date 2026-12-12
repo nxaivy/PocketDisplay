@@ -29,7 +29,15 @@ final class AppStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: preferencesKey),
            let decoded = try? JSONDecoder().decode(DisplayPreferences.self, from: data) {
             preferences = decoded
-            preferences.maximumFrameRate = min(max(decoded.maximumFrameRate, 15), 60)
+            if !UserDefaults.standard.bool(forKey: "didMigratePocketDisplay60FPS") {
+                // Earlier releases capped the preference at 30 FPS. Restore the
+                // requested 60 FPS default once, without overriding later choices.
+                preferences.maximumFrameRate = 60
+                UserDefaults.standard.set(true, forKey: "didMigratePocketDisplay60FPS")
+                savePreferences()
+            } else {
+                preferences.maximumFrameRate = min(max(decoded.maximumFrameRate, 15), 60)
+            }
         }
         appearanceMode = UserDefaults.standard.string(forKey: appearanceKey) ?? "System"
     }
