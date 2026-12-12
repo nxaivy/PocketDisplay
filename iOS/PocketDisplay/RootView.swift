@@ -17,7 +17,8 @@ struct RootView: View {
                 .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }
                 .tag(1)
         }
-        .tint(.white)
+        .tint(.green)
+        .preferredColorScheme(store.preferredColorScheme)
         .onAppear { discovery.start() }
         .onDisappear { discovery.stop() }
         .sheet(isPresented: $manualConnectionPresented) {
@@ -35,53 +36,59 @@ struct RootView: View {
 
     private var computersTab: some View {
         NavigationView {
-            List {
-                Section {
-                    if discovery.computers.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Image(systemName: "dot.radiowaves.left.and.right")
-                                .font(.system(size: 28))
-                                .foregroundStyle(.secondary)
-                            Text("Looking for computers")
-                                .font(.headline)
-                            Text("Computers running PocketDisplay on the same Wi-Fi network will appear here.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 14)
-                        .listRowBackground(Color.clear)
-                    } else {
-                        ForEach(discovery.computers) { computer in
-                            Button {
-                                store.save(computer)
-                                activeComputer = computer
-                            } label: {
-                                ComputerRow(computer: computer, subtitle: "Available")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 30) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Available")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+
+                        if discovery.computers.isEmpty {
+                            DiscoveryAnimation()
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 22)
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text("Looking for computers")
+                                    .font(.title3.weight(.semibold))
+                                Text("Computers running PocketDisplay on the same Wi-Fi network will appear here.")
+                                    .font(.body)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 2)
+                        } else {
+                            VStack(spacing: 10) {
+                                ForEach(discovery.computers) { computer in
+                                    Button {
+                                        store.save(computer)
+                                        activeComputer = computer
+                                    } label: {
+                                        ComputerRow(computer: computer, subtitle: "Available")
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.primary)
+                                }
+                            }
                         }
                     }
-                } header: {
-                    Text("Available")
-                }
 
-                Section {
-                    if store.savedComputers.isEmpty {
-                        Text("Computers you connect to will be saved here.")
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Saved computers")
+                            .font(.title2.weight(.semibold))
                             .foregroundStyle(.secondary)
-                            .font(.subheadline)
-                    } else {
+
                         ForEach(store.savedComputers) { computer in
-                            HStack {
+                            HStack(spacing: 12) {
                                 let onlineMatch = discovery.computers.first { $0.name == computer.name || $0.host == computer.host }
                                 Button {
                                     if let onlineMatch { activeComputer = onlineMatch }
                                 } label: {
                                     ComputerRow(computer: computer, subtitle: onlineMatch == nil ? "Saved · Offline" : "Available")
                                 }
+                                .buttonStyle(.plain)
                                 .foregroundStyle(.primary)
                                 .disabled(onlineMatch == nil)
-                                Spacer()
+                                Spacer(minLength: 0)
                                 Menu {
                                     Button("Connect", systemImage: "arrow.right.circle") {
                                         if let onlineMatch { activeComputer = onlineMatch }
@@ -93,16 +100,20 @@ struct RootView: View {
                                 } label: {
                                     Image(systemName: "ellipsis")
                                         .foregroundStyle(.secondary)
-                                        .padding(8)
+                                        .padding(10)
+                                        .contentShape(Rectangle())
                                 }
                             }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
                         }
                     }
-                } header: {
-                    Text("Saved computers")
                 }
+                .padding(.horizontal, 22)
+                .padding(.top, 22)
+                .padding(.bottom, 28)
             }
-            .scrollContentBackground(.hidden)
             .background(Color(uiColor: .systemBackground))
             .navigationTitle("PocketDisplay")
             .toolbar {
@@ -118,6 +129,53 @@ struct RootView: View {
             .refreshable { discovery.stop(); discovery.start() }
         }
         .navigationViewStyle(.stack)
+    }
+}
+
+private struct DiscoveryAnimation: View {
+    @State private var animate = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.green.opacity(0.12), lineWidth: 1)
+                .frame(width: 154, height: 154)
+            Circle()
+                .stroke(Color.green.opacity(0.18), lineWidth: 1)
+                .frame(width: 112, height: 112)
+            Circle()
+                .trim(from: 0.02, to: 0.27)
+                .stroke(
+                    AngularGradient(colors: [.green.opacity(0.05), .green, .mint], center: .center),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                )
+                .frame(width: 154, height: 154)
+                .rotationEffect(.degrees(animate ? 360 : 0))
+            Circle()
+                .fill(Color.green.opacity(animate ? 0.04 : 0.16))
+                .frame(width: 112, height: 112)
+                .scaleEffect(animate ? 1.18 : 0.82)
+            Image(systemName: "desktopcomputer")
+                .font(.system(size: 34, weight: .regular))
+                .foregroundStyle(.green)
+            Circle()
+                .fill(Color.mint)
+                .frame(width: 8, height: 8)
+                .offset(y: -77)
+                .rotationEffect(.degrees(animate ? 360 : 0))
+            Circle()
+                .fill(Color.green.opacity(0.7))
+                .frame(width: 6, height: 6)
+                .offset(x: 56, y: 0)
+                .rotationEffect(.degrees(animate ? -360 : 0))
+        }
+        .frame(height: 166)
+        .accessibilityHidden(true)
+        .onAppear {
+            withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
+                animate = true
+            }
+        }
     }
 }
 
@@ -174,6 +232,7 @@ struct ManualConnectionView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .tint(.green)
             .navigationTitle("Add computer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
