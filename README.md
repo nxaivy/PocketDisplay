@@ -1,10 +1,12 @@
-![PocketDisplay](images/README_header.png)
+<img align="left" width="140" src="images/README_header.png" alt="PocketDisplay" />
 
 # PocketDisplay
 
 Use your iPhone as a wireless display and input device for your computer.
 
 PocketDisplay is designed around a native Linux desktop application and a native iOS companion app. The computer shares its display over the local Wi-Fi network, while the iPhone can act as an external screen, keyboard, and mouse.
+
+<br clear="left" />
 
 ## Features
 
