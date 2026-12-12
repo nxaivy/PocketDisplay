@@ -8,7 +8,7 @@ struct PocketDisplayApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(store.preferredColorScheme)
         }
     }
 }
