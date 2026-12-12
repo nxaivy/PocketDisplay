@@ -1,0 +1,135 @@
+import Foundation
+import Network
+
+final class ComputerDiscovery: ObservableObject {
+    @Published private(set) var computers: [Computer] = []
+    private var browser: NWBrowser?
+    private let queue = DispatchQueue(label: "PocketDisplay.discovery")
+    private var endpoints: [String: NWEndpoint] = [:]
+
+    func start() {
+        guard browser == nil else { return }
+        let parameters = NWParameters.tcp
+        parameters.includePeerToPeer = true
+        let browser = NWBrowser(for: .bonjour(type: "_pocketdisplay._tcp", domain: nil), using: parameters)
+        self.browser = browser
+        browser.browseResultsChangedHandler = { [weak self] results, _ in
+            guard let self else { return }
+            let found: [(Computer, NWEndpoint)] = results.compactMap { result in
+                guard case let .service(name, _, _, _) = result.endpoint else { return nil }
+                let computer = Computer(id: name, name: name, host: result.endpoint.debugDescription, isOnline: true)
+                return (computer, result.endpoint)
+            }
+            DispatchQueue.main.async {
+                self.endpoints = Dictionary(uniqueKeysWithValues: found.map { ($0.0.id, $0.1) })
+                self.computers = found.map(\.0).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            }
+        }
+        browser.stateUpdateHandler = { state in
+            if case .failed = state { browser.cancel() }
+        }
+        browser.start(queue: queue)
+    }
+
+    func endpoint(for computer: Computer) -> NWEndpoint? {
+        endpoints[computer.id]
+    }
+
+    func stop() {
+        browser?.cancel()
+        browser = nil
+        endpoints.removeAll()
+        computers = []
+    }
+}
+
+final class ComputerConnection: ObservableObject {
+    enum Status: Equatable {
+        case disconnected
+        case connecting
+        case connected
+        case failed(String)
+    }
+
+    @Published private(set) var status: Status = .disconnected
+    @Published var latestFrame: Data?
+    private var connection: NWConnection?
+    private let queue = DispatchQueue(label: "PocketDisplay.connection")
+    private var receiveBuffer = Data()
+
+    func connect(to endpoint: NWEndpoint, preferences: DisplayPreferences) {
+        disconnect()
+        status = .connecting
+        let connection = NWConnection(to: endpoint, using: .tcp)
+        self.connection = connection
+        connection.stateUpdateHandler = { [weak self] state in
+            DispatchQueue.main.async {
+                switch state {
+                case .ready:
+                    self?.status = .connected
+                    self?.send(WireMessage(type: "hello", resolution: preferences.resolution, maximumFrameRate: preferences.maximumFrameRate, quality: preferences.quality, audioEnabled: preferences.audioEnabled, keyboardEnabled: preferences.keyboardEnabled, mouseEnabled: preferences.mouseEnabled))
+                    self?.receive()
+                case .failed(let error):
+                    self?.status = .failed(error.localizedDescription)
+                case .cancelled:
+                    self?.status = .disconnected
+                default: break
+                }
+            }
+        }
+        connection.start(queue: queue)
+    }
+
+    func connect(host: String, port: UInt16, preferences: DisplayPreferences) {
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!)
+        connect(to: endpoint, preferences: preferences)
+    }
+
+    func send(_ message: WireMessage) {
+        guard let connection, let data = try? JSONEncoder().encode(message) else { return }
+        var packet = data
+        packet.append(0x0A)
+        connection.send(content: packet, completion: .contentProcessed { _ in })
+    }
+
+    func sendText(_ text: String) {
+        send(WireMessage(type: "text", text: text))
+    }
+
+    func sendPointer(x: Double, y: Double, button: String? = nil) {
+        send(WireMessage(type: "pointer", x: x, y: y, button: button))
+    }
+
+    private func receive() {
+        connection?.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
+            guard let self else { return }
+            if let data { self.receiveBuffer.append(data) }
+            self.consumeMessages()
+            if error != nil || complete {
+                DispatchQueue.main.async { self.status = .disconnected }
+                return
+            }
+            self.receive()
+        }
+    }
+
+    private func consumeMessages() {
+        while let newline = receiveBuffer.firstIndex(of: 0x0A) {
+            let packet = receiveBuffer.prefix(upTo: newline)
+            receiveBuffer.removeSubrange(...newline)
+            guard let message = try? JSONSerialization.jsonObject(with: Data(packet)) as? [String: Any],
+                  message["type"] as? String == "frame",
+                  let encoded = message["jpeg"] as? String,
+                  let imageData = Data(base64Encoded: encoded) else { continue }
+            DispatchQueue.main.async { self.latestFrame = imageData }
+        }
+    }
+
+    func disconnect() {
+        connection?.cancel()
+        connection = nil
+        receiveBuffer.removeAll()
+        latestFrame = nil
+        status = .disconnected
+    }
+}
