@@ -53,6 +53,7 @@ struct RootView: View {
                     } else {
                         ForEach(discovery.computers) { computer in
                             Button {
+                                store.save(computer)
                                 activeComputer = computer
                             } label: {
                                 ComputerRow(computer: computer, subtitle: "Available")
