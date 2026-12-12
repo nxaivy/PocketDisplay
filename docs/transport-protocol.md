@@ -1,20 +1,20 @@
 # PocketDisplay transport protocol
 
-This document defines the initial client/server contract for the native iOS and Linux applications.
+This document defines the current client/server contract for the iOS and Linux applications.
 
 ## Discovery
 
-The desktop app advertises a Bonjour service on the local network:
+The Linux desktop advertises a Bonjour-compatible service through Avahi:
 
 - Service type: `_pocketdisplay._tcp`
 - Default TCP port: `47832`
 - Instance name: the user-configured computer name
 
-The iOS client browses for this service. Discovery never initiates a connection by itself; the user chooses a computer.
+The iOS client browses for this service. Discovery never initiates a connection by itself; the user chooses a computer. The desktop then asks the user to approve the incoming connection.
 
 ## Control messages
 
-Control messages are UTF-8 JSON objects terminated by a single LF byte. Each message is one line. The initial client message is:
+Control messages are UTF-8 JSON objects terminated by a single LF byte. Each message is one line. The first client message is:
 
 ```json
 {
@@ -32,24 +32,28 @@ Supported client-to-desktop messages:
 
 - `hello`: negotiate display and input preferences.
 - `text`: deliver text from the iPhone keyboard; includes `text`.
-- `pointer`: deliver normalized pointer coordinates; includes `x` and `y` from 0.0 to 1.0. Optional `button` identifies a mouse button action.
+- `pointer`: deliver normalized pointer coordinates; includes `x` and `y` from 0.0 to 1.0. Optional `button` may be `left`, `middle`, or `right`.
 
-The desktop must validate every message and must not treat network input as a trusted shell command.
+The desktop validates message types and bounds text and pointer values. Network input is never executed as a shell command; text is passed as a distinct argument to the desktop input utility.
 
 ## Display frames
 
-The initial iOS receiver accepts a JSON line with:
+The desktop sends a JSON line containing:
 
 ```json
 { "type": "frame", "jpeg": "<base64-encoded JPEG data>" }
 ```
 
-This is an interoperability baseline, not the final high-efficiency video transport. Base64 JPEG frames add substantial bandwidth and CPU overhead. A later protocol revision should replace this with length-prefixed binary frame packets and negotiated hardware video codecs.
+This is an interoperability baseline, not a high-efficiency video transport. Base64 JPEG frames add substantial bandwidth and CPU overhead. A later protocol revision should replace this with length-prefixed binary frame packets and negotiated hardware video codecs.
 
-## Security requirements
+## Security status
 
-The current iOS implementation is an early client foundation. It does **not yet provide transport encryption, certificate pinning, or password authentication**. Do not expose the desktop listener to the public internet or use it for sensitive sessions. Before a production release, the client and desktop app must add authenticated TLS, explicit pairing, optional computer password verification, and replay-resistant session setup.
+The current MVP does **not** provide transport encryption, certificate pinning, or password authentication. The desktop asks for local approval, but that is not a substitute for authenticated transport. Use only on a trusted private LAN. Do not expose TCP port `47832` to the public internet or use this build for sensitive sessions.
 
-## Compatibility
+Before production release, add authenticated TLS, explicit device pairing, optional password verification, and replay-resistant session setup.
 
-The service type, port, message names, field names, and frame format must match on both platforms. Protocol changes should be documented here and implemented on both clients before release.
+## Platform status
+
+- iOS: SwiftUI client, Bonjour discovery, JSON control messages, JPEG frame receiver.
+- Linux: Python desktop companion for X11 screen capture, Avahi advertisement, and xdotool-based text/pointer input.
+- Wayland capture, audio, and efficient hardware video transport are not implemented yet.
