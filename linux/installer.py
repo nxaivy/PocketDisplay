@@ -41,10 +41,10 @@ def detect_package_manager():
 
 def package_command(manager):
     packages = {
-        "apt": ["apt-get", "install", "-y", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon"],
-        "dnf": ["dnf", "install", "-y", "python3-tkinter", "ffmpeg", "xdotool", "avahi-tools", "avahi"],
-        "pacman": ["pacman", "-S", "--needed", "--noconfirm", "tk", "ffmpeg", "xdotool", "avahi"],
-        "zypper": ["zypper", "--non-interactive", "install", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi"],
+        "apt": ["apt-get", "install", "-y", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi-daemon", "usbmuxd", "libimobiledevice-utils"],
+        "dnf": ["dnf", "install", "-y", "python3-tkinter", "ffmpeg", "xdotool", "avahi-tools", "avahi", "usbmuxd", "libimobiledevice"],
+        "pacman": ["pacman", "-S", "--needed", "--noconfirm", "tk", "ffmpeg", "xdotool", "avahi", "usbmuxd", "libimobiledevice"],
+        "zypper": ["zypper", "--non-interactive", "install", "python3-tk", "ffmpeg", "xdotool", "avahi-utils", "avahi", "usbmuxd", "libimobiledevice"],
     }
     if manager not in packages:
         return None
@@ -117,7 +117,7 @@ class Installer:
         self.step_labels = []
         for number, (title, detail) in enumerate((
             ("Check your system", "Verify Linux and desktop compatibility"),
-            ("Install requirements", "FFmpeg, input tools and network discovery"),
+            ("Install requirements", "Screen capture, discovery and iPhone USB networking"),
             ("Add PocketDisplay", "Create the app and applications-menu shortcut"),
         ), start=1):
             line = ttk.Frame(steps, style="Panel.TFrame")
