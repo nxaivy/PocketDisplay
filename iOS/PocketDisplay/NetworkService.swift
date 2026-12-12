@@ -6,7 +6,7 @@ import Combine
 /// Decodes length-prefixed JPEG frames without Base64/JSON overhead.
 private final class JPEGFrameDecoder {
     private var buffer = Data()
-    private let maximumFrameSize = 8 * 1024 * 1024
+    private let maximumFrameSize = 32 * 1024 * 1024
 
     func append(_ data: Data) -> Data? {
         buffer.append(data)
@@ -213,7 +213,10 @@ final class USBDisplayListener: ObservableObject {
             DispatchQueue.main.async {
                 self?.isConnected = (state == .ready)
             }
-            if state == .ready { self?.sendHello() }
+            if state == .ready {
+                self?.sendHello()
+                self?.receive()
+            }
             if case .failed(let error) = state {
                 DispatchQueue.main.async {
                     self?.isConnected = false
@@ -223,7 +226,6 @@ final class USBDisplayListener: ObservableObject {
             }
         }
         connection.start(queue: queue)
-        receive()
     }
 
     private func sendHello() {
