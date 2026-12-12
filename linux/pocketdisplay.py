@@ -227,7 +227,6 @@ class PocketDisplayServer:
         screen_size = self._screen_size()
         fps = max(1, min(int(prefs.get("maximumFrameRate", 60)), 60))
         resolution = prefs.get("resolution", "Auto")
-        target = self._target_size(resolution, screen_size)
         if self.display_mode == "Secondary display":
             capture_x, capture_y = self.capture_origin
             capture_size = (1280, 720)
