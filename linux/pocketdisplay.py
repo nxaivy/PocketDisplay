@@ -176,6 +176,18 @@ class PocketDisplayServer:
                 pass
             self.events.put(("disconnected", address))
 
+    async def _run_xdotool(self, *arguments, timeout=3):
+        process = await asyncio.create_subprocess_exec(
+            "xdotool", *arguments,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL
+        )
+        try:
+            await asyncio.wait_for(process.wait(), timeout=timeout)
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+
     async def _send_session(self, reader, writer, address):
         try:
             hello = await asyncio.wait_for(reader.readline(), timeout=4)
@@ -221,8 +233,7 @@ class PocketDisplayServer:
                 kind = message.get("type")
                 if kind == "text" and prefs.get("keyboardEnabled", True):
                     text = str(message.get("text", ""))[:2000]
-                    subprocess.run(["xdotool", "type", "--clearmodifiers", "--", text],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                    await self._run_xdotool("type", "--clearmodifiers", "--", text, timeout=5)
                 elif kind == "pointer" and prefs.get("mouseEnabled", True):
                     try:
                         x = max(0.0, min(1.0, float(message.get("x", 0))))
@@ -230,13 +241,11 @@ class PocketDisplayServer:
                     except (TypeError, ValueError):
                         continue
                     px, py = int(x * (size[0] - 1)), int(y * (size[1] - 1))
-                    subprocess.run(["xdotool", "mousemove", str(px), str(py)],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                    await self._run_xdotool("mousemove", str(px), str(py))
                     button = message.get("button")
                     if button in ("left", "right", "middle"):
                         number = {"left": "1", "middle": "2", "right": "3"}[button]
-                        subprocess.run(["xdotool", "click", number],
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                        await self._run_xdotool("click", number)
         finally:
             frame_task.cancel()
             process.terminate()
