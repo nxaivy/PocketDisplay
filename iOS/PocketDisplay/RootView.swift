@@ -72,19 +72,20 @@ struct RootView: View {
                     } else {
                         ForEach(store.savedComputers) { computer in
                             HStack {
+                                let onlineMatch = discovery.computers.first { $0.name == computer.name || $0.host == computer.host }
                                 Button {
-                                    guard computer.isOnline else { return }
-                                    activeComputer = computer
+                                    if let onlineMatch { activeComputer = onlineMatch }
                                 } label: {
-                                    ComputerRow(computer: computer, subtitle: "Saved · Offline")
+                                    ComputerRow(computer: computer, subtitle: onlineMatch == nil ? "Saved · Offline" : "Available")
                                 }
                                 .foregroundStyle(.primary)
+                                .disabled(onlineMatch == nil)
                                 Spacer()
                                 Menu {
                                     Button("Connect", systemImage: "arrow.right.circle") {
-                                        activeComputer = computer
+                                        if let onlineMatch { activeComputer = onlineMatch }
                                     }
-                                    .disabled(!discovery.computers.contains { $0.id == computer.id || $0.host == computer.host })
+                                    .disabled(onlineMatch == nil)
                                     Button("Remove", systemImage: "trash", role: .destructive) {
                                         store.remove(computer)
                                     }
