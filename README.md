@@ -13,6 +13,18 @@ The project contains a SwiftUI iPhone app and a Python desktop companion. The de
 - Manual IP connection from the iPhone.
 - Multiple phone connections are accepted (each currently starts its own capture process).
 
+## Linux desktop — easy installation
+
+On the Linux computer, open a terminal and run this single command:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nxaivy/PocketDisplay/main/linux/install.sh | bash
+```
+
+It opens a graphical installer, detects apt/dnf/pacman/zypper, asks before installing required system packages, installs PocketDisplay into your user account, and adds it to the applications menu. You only need to do this once. No repository clone or manual dependency hunt is needed.
+
+The installer currently targets X11 sessions. Wayland capture is not implemented.
+
 ## Linux desktop
 
 The first desktop implementation targets **X11 sessions** on Ubuntu, Debian, Fedora, and compatible distributions. Wayland portal capture is not implemented yet.
