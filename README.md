@@ -4,6 +4,12 @@ Use your iPhone as a wireless display and input device for a Linux computer.
 
 The project contains a SwiftUI iPhone app and a Python desktop companion. The desktop streams its screen over the local network; the iPhone displays it and can send keyboard text and pointer input.
 
+## Website
+
+Product website: https://nxaivy.github.io/PocketDisplay/
+
+The site is published from `docs/` with the GitHub Pages workflow in `.github/workflows/pages.yml`.
+
 ## Current implementation
 
 - Local-network discovery using Bonjour / Avahi (`_pocketdisplay._tcp`, TCP port `47832`).
