@@ -169,6 +169,8 @@ class PocketDisplayServer:
         if peer_socket:
             try:
                 peer_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                peer_socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 256 * 1024)
+                writer.transport.set_write_buffer_limits(high=256 * 1024, low=64 * 1024)
             except OSError:
                 pass
         pending = PendingClient(address, threading.Event())
@@ -223,30 +225,28 @@ class PocketDisplayServer:
             return False
 
         screen_size = self._screen_size()
-        fps = max(1, min(int(prefs.get("maximumFrameRate", 24)), 30))
+        fps = max(1, min(int(prefs.get("maximumFrameRate", 60)), 60))
         resolution = prefs.get("resolution", "Auto")
         target = self._target_size(resolution, screen_size)
         if self.display_mode == "Secondary display":
             capture_x, capture_y = self.capture_origin
             capture_size = (1280, 720)
         else:
-            source_w, source_h = screen_size
-            crop_w = min(source_w, int(source_h * 16 / 9))
-            crop_h = min(source_h, int(source_w * 9 / 16))
-            crop_w -= crop_w % 2
-            crop_h -= crop_h % 2
-            capture_x = max(0, (source_w - crop_w) // 2)
-            capture_y = max(0, (source_h - crop_h) // 2)
-            capture_size = (crop_w, crop_h)
+            # Auto mirrors the entire desktop at native dimensions; no 16:9 crop.
+            capture_x, capture_y = 0, 0
+            capture_size = (screen_size[0] - screen_size[0] % 2, screen_size[1] - screen_size[1] % 2)
+        target = self._target_size(resolution, capture_size)
         quality = {"Low": 15, "Balanced": 10, "High": 7}.get(prefs.get("quality", "Balanced"), 10)
         input_display = f"{display}+{capture_x},{capture_y}"
         command = [
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-fflags", "nobuffer",
-            "-f", "x11grab", "-framerate", str(fps), "-video_size", f"{capture_size[0]}x{capture_size[1]}",
-            "-i", input_display,
-            "-vf", f"fps={fps},scale={target[0]}:{target[1]}:flags=fast_bilinear",
-            "-q:v", str(quality), "-flush_packets", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"
+            "-f", "x11grab", "-thread_queue_size", "2", "-framerate", str(fps),
+            "-video_size", f"{capture_size[0]}x{capture_size[1]}", "-i", input_display,
         ]
+        if resolution != "Auto" and resolution in {"1280 × 720", "1600 × 900", "1920 × 1080", "2560 × 1440"}:
+            command += ["-vf", f"scale={target[0]}:{target[1]}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear"]
+        command += ["-fps_mode", "passthrough", "-q:v", str(quality), "-flush_packets", "1",
+                    "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"]
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
         )
@@ -277,10 +277,8 @@ class PocketDisplayServer:
                         py = self.capture_origin[1] + int(y * 719)
                     else:
                         source_w, source_h = screen_size
-                        crop_w = min(source_w, int(source_h * 16 / 9))
-                        crop_h = min(source_h, int(source_w * 9 / 16))
-                        px = max(0, (source_w - crop_w) // 2) + int(x * (crop_w - 1))
-                        py = max(0, (source_h - crop_h) // 2) + int(y * (crop_h - 1))
+                        px = int(x * (source_w - 1))
+                        py = int(y * (source_h - 1))
                     await self._run_xdotool("mousemove", str(px), str(py))
                     button = message.get("button")
                     if button in ("left", "right", "middle"):
@@ -315,12 +313,16 @@ class PocketDisplayServer:
                     break
                 jpeg = bytes(buffer[start:end + 2])
                 del buffer[:end + 2]
-                # Drop stale frames rather than queueing latency when the phone is slower.
-                if writer.transport.get_write_buffer_size() > 128 * 1024:
+                # Keep socket queues bounded. Never block on drain(): consume
+                # capture output and discard old frames if the phone falls behind.
+                transport = writer.transport
+                if transport.is_closing():
+                    return
+                if transport.get_write_buffer_size() > 256 * 1024:
                     continue
                 try:
                     writer.write(len(jpeg).to_bytes(4, "big") + jpeg)
-                    await writer.drain()
+                    await asyncio.sleep(0)
                 except (ConnectionError, asyncio.CancelledError):
                     return
 
@@ -377,7 +379,7 @@ class PocketDisplayServer:
             "1920 × 1080": (1920, 1080), "2560 × 1440": (2560, 1440)
         }
         if resolution == "Auto" or resolution not in mapping:
-            return 1280, 720
+            return source
         return mapping[resolution]
 
     def approve(self, key, allowed):
