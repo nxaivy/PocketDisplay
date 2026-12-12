@@ -10,7 +10,7 @@ The project contains a SwiftUI iPhone app and a Python desktop companion. The de
 - Explicit approval prompt on the Linux computer before a phone session starts.
 - Live JPEG screen streaming from an X11 desktop to the iPhone.
 - iPhone keyboard text and pointer movement/click input.
-- Manual IP connection from the iPhone.
+- Manual IP connection from the iPhone.\n- Direct USB display transport through Apple usbmuxd (no hotspot, Wi-Fi, or mobile data): the iPhone app listens on TCP port `47833`; Linux uses `iproxy` to forward the cable connection.
 - Multiple phone connections are accepted (each currently starts its own capture process).
 
 ## Linux desktop — easy installation
