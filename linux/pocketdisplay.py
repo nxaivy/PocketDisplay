@@ -309,6 +309,14 @@ class PocketDisplayWindow:
         self.root.title("PocketDisplay")
         self.root.geometry("430x330")
         self.root.minsize(390, 300)
+        icon_path = os.path.expanduser("~/.local/share/icons/hicolor/256x256/apps/pocketdisplay.png")
+        self.icon_image = None
+        if os.path.isfile(icon_path):
+            try:
+                self.icon_image = tk.PhotoImage(file=icon_path)
+                self.root.iconphoto(True, self.icon_image)
+            except tk.TclError:
+                self.icon_image = None
         self.events = queue.Queue()
         self.server: Optional[PocketDisplayServer] = None
         self.pending_dialogs = {}
